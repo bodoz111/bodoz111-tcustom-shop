@@ -1,0 +1,23 @@
+{
+  // Tcustom: the shop's Worker and the static files beside it (dist/, written by build.mjs).
+  // Cloudflare publishes it on every push to main: build command `node build.mjs`, deploy command `npx wrangler deploy`.
+  // The project's name in Cloudflare is the "name" below.
+  "name": "tcustom-shop",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  // every address goes through the Worker first, so that nothing is shown through the closed door (src/gate.js)
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "tcustom-shop-db" }],
+  "kv_namespaces": [{ "binding": "FILES" }],
+  // every six hours: what the production partner is out of, and the delivery costs
+  "triggers": { "crons": ["23 */6 * * *"] },
+  // Not secrets. Keys and tokens are never written here: they are Secrets in Cloudflare (see README.md).
+  "vars": {
+    "ADMIN_EMAIL": "zaharescub@gmail.com",
+    "CONTACT_EMAIL": "zaharescub@gmail.com",
+    "SMARTBILL_CIF": "RO36438576",
+    "SMARTBILL_SERIES": "TC"
+  },
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}
