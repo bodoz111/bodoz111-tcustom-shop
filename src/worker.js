@@ -7,6 +7,7 @@ import { count } from './admin/stats.js';
 import { doorApi, doorPage, letIn, outside } from './gate.js';
 import { shop } from './merch/shop.js';
 import { carryDue } from './merch/carry.js';
+import { readCatalog } from './merch/catalog.js';
 import { stockAll } from './merch/stock.js';
 import { kept } from './merch/store.js';
 import { langOfPath } from './merch/words.js';
@@ -62,6 +63,8 @@ export default {
   async scheduled(controller, env, ctx) {
     if (!env.DB || !env.PRINTFUL_TOKEN) return;
     ctx.waitUntil(stockAll(env).catch((error) => console.log('the stock could not be checked', String(error?.message || error)))
-      .then(() => carryDue(env)).catch((error) => console.log('the cost of carrying could not be read', String(error?.message || error))));
+      .then(() => carryDue(env)).catch((error) => console.log('the cost of carrying could not be read', String(error?.message || error)))
+      // a reading of the partner's catalogue left unfinished (its page was closed) is carried on
+      .then(async () => ((await kept(env, 'catalog', null))?.on ? readCatalog(env, 60000, 100) : null)).catch((error) => console.log('the catalogue could not be read on', String(error?.message || error))));
   },
 };

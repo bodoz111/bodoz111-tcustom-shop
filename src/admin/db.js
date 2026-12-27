@@ -8,6 +8,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   // the shop (src/merch/): the maker's catalogue products as last read, the shop's own products and its orders
   `CREATE TABLE IF NOT EXISTS merch_catalog (id INTEGER PRIMARY KEY, at TEXT NOT NULL, data TEXT NOT NULL)`,
+  // the partner's whole catalogue (src/merch/catalog.js): a row for each of its products, and its categories
+  `CREATE TABLE IF NOT EXISTS bases (pf INTEGER PRIMARY KEY, title TEXT NOT NULL, brand TEXT, model TEXT, type TEXT, category INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'other', techniques TEXT, image TEXT,
+gone INTEGER NOT NULL DEFAULT 0, europe INTEGER, low INTEGER, listed_at TEXT NOT NULL, read_at TEXT, tries INTEGER NOT NULL DEFAULT 0, error TEXT, data TEXT)`,
+  `CREATE TABLE IF NOT EXISTS base_categories (id INTEGER PRIMARY KEY, parent INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS merch_products (key TEXT PRIMARY KEY, at TEXT NOT NULL, visible INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL)`,
   // the variants of a catalogue product that are out of stock in Europe now, as a JSON list (src/merch/stock.js)
   `CREATE TABLE IF NOT EXISTS merch_stock (pf INTEGER PRIMARY KEY, at TEXT NOT NULL, out TEXT NOT NULL DEFAULT '[]')`,

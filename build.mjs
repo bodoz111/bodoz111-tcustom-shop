@@ -112,7 +112,7 @@ ${footer(lang)}`.replace('</head>', '%%HEAD%%</head>').replace('</body>', `<scri
 
 fs.rmSync(OUT, { recursive: true, force: true });
 for (const lang of LANGS) { write(`shell/${lang}.txt`, shopFrame(lang)); write(`shell/${lang}-plain.txt`, shopFrame(lang)); }
-for (const f of ['site.css', 'site.js', 'vizite.js', 'shop.js', 'intrare.js']) { fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true }); fs.copyFileSync(path.join(ROOT, 'src', f), path.join(OUT, 'assets', f)); }
+for (const f of ['site.css', 'site.js', 'vizite.js', 'shop.js', 'intrare.js', 'tipar.js']) { fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true }); fs.copyFileSync(path.join(ROOT, 'src', f), path.join(OUT, 'assets', f)); }
 // the door's script is asked for before anyone is let in: it stands at an address of its own (src/gate.js)
 fs.copyFileSync(path.join(ROOT, 'src', 'door.js'), path.join(OUT, 'door.js'));
 // assets/merch holds the print files: the maker fetches them from their public address

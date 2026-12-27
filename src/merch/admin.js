@@ -6,6 +6,7 @@ import { seriesList, smartbillReady } from '../admin/smartbill.js';
 import { clean, esc, money, showDay, when } from '../admin/util.js';
 import { approvalDocument, approvalPage } from './approval.js';
 import { CARRY_STEP, CARRY_WAIT, carryKept, carryOn, carryStart } from './carry.js';
+import { catalogSeen, listCatalog, readCatalog } from './catalog.js';
 import { aboutParts, makeProducts, picturesStep } from './make.js';
 import { leadWith, unplain, unsorted } from './lead.js';
 import { fulfil, letterOf, letterTrial, orderOf, seriesOf } from './orders.js';
@@ -25,7 +26,7 @@ const AT_ONCE = 1;                  // catalogue products read from Printful in 
 // The products made before the range last changed: their print files are others now (another logo), or the range no
 // longer has them. Their pictures show what is no longer sold until the products are made again from the range.
 const outdated = (rows) => rows.filter((p) => { const entry = itemByKey(p.key); return !entry || (Boolean(p.art) && p.art !== JSON.stringify(entry.art)); });
-const TABS = [['comenzi', '/admin/merch', 'Comenzi'], ['produse', '/admin/merch/produse', 'Produse'], ['gama', '/admin/merch/gama', 'Gamă'], ['setari', '/admin/merch/setari', 'Setări']];
+const TABS = [['comenzi', '/admin/merch', 'Comenzi'], ['produse', '/admin/merch/produse', 'Produse'], ['gama', '/admin/merch/gama', 'Gamă'], ['catalog', '/admin/merch/catalog', 'Catalog'], ['setari', '/admin/merch/setari', 'Setări']];
 const tabs = (at) => `<nav class="tabs kinds" aria-label="Magazinul">${TABS.map(([key, to, label]) => `<a href="${to}"${key === at ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 const frame = (at, title, lead, body) => `<div class="top"><h1>${title}</h1></div>
 <div class="bar2 left">
@@ -368,6 +369,27 @@ async function saveProducts(env, form, origin) {
   return made.todo.length ? '/admin/merch/produse?continua=da' : '/admin/merch/produse?spus=facut';
 }
 
+// The partner's whole catalogue: how far its reading is, and what the partner makes in Europe, by its own categories
+async function catalogPage(env, params) {
+  const { state, total, cats, rows } = await catalogSeen(env), said = params.get('spus') || '', n = (x) => Number(x) || 0;
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  const pathOf = (id) => { const out = []; for (let c = byId.get(id), k = 0; c && k < 6; c = byId.get(c.parent), k++) out.unshift(c.title); return out.join(' › ') || 'Fără categorie'; };
+  const KIND = { print: 'cu zonă de tipar', sewn: 'brodat', cut: 'croit din material tipărit', other: 'altfel' };
+  const groups = new Map();
+  for (const r of rows) { const k = pathOf(r.category); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  const list = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])), reading = Boolean(state?.on) && n(total.n) > n(total.read);
+  const body = `${told({ citit: 'Am citit catalogul furnizorului.' }[said])}${told(said === 'eroare' ? `Catalogul nu a putut fi citit. ${state?.error || ''}` : state?.error, true)}
+${panel('Citirea catalogului', `<p>${n(total.n) ? `${n(total.read)} din ${n(total.n)} produse citite${reading ? '. Citirea merge mai departe singură cât ții pagina deschisă.' : '.'}` : 'Catalogul nu a fost citit încă.'}</p>
+<form method="post" action="/admin/merch/catalog" class="acts"><button class="btn${n(total.n) ? ' ghost' : ' lime'}" name="fa" value="citeste"${printfulReady(env) ? '' : ' disabled'}>${n(total.n) ? 'Citește din nou catalogul' : 'Citește catalogul furnizorului'}</button></form>
+${printfulReady(env) ? '' : '<p class="note">Cheia furnizorului nu este pusă în Cloudflare (PRINTFUL_TOKEN), așa că de aici nu se poate citi nimic.</p>'}
+${n(total.read) ? `<dl class="nums"><div><dt>Făcute în Europa</dt><dd>${n(total.europe)}</dd></div><div><dt>Cu zonă de tipar</dt><dd>${n(total.print)}</dd></div><div><dt>Brodate</dt><dd>${n(total.sewn)}</dd></div><div><dt>Croite din material tipărit</dt><dd>${n(total.cut)}</dd></div><div><dt>Altfel</dt><dd>${n(total.other)}</dd></div><div><dt>Cu eroare la citire</dt><dd>${n(total.failed)}</dd></div></dl>` : ''}
+<p class="note">Magazinul vinde produsele făcute în Europa care primesc un design într-o zonă de tipar. Cele brodate și cele croite din material tipărit integral vin mai târziu.</p>`, { no: 1, aside: n(total.n) ? `${n(total.read)} din ${n(total.n)}` : '' })}
+${list.length ? panel('Produsele făcute în Europa, pe categoriile furnizorului', list.map(([title, items]) => `<details class="rest"><summary>${esc(title)} <span class="chip">${items.length}</span></summary>
+<ul class="rows">${items.map((r) => { const d = r.data ? JSON.parse(r.data) : {}; return `<li><span class="main"><span class="nr">${esc(r.title)} <span class="chip">${KIND[r.kind] || esc(r.kind)}</span></span><span class="sum">${r.low != null ? `de la ${price(r.low, 'ro', 'EUR')}` : ''}</span><span class="sub wide">produsul ${r.pf}; ${esc((r.techniques || 'fără tehnică').replace(/,/g, ', '))}; ${n(r.europe)} variante; locuri de tipar: ${esc((d.files || []).map((f) => f[0]).join(', ') || 'niciunul')}</span></span></li>`; }).join('\n')}</ul>
+</details>`).join('\n'), { no: 2, aside: `${rows.length} produse` }) : ''}`;
+  return { title: 'Magazin: catalogul furnizorului', body: frame('catalog', 'Catalogul furnizorului', 'Tot ce face furnizorul în Europa. De aici se alege gama magazinului.', body), ...(reading ? { refresh: '/admin/merch/catalog?continua=da', wait: 1 } : {}) };
+}
+
 // The merch area: { title, body, refresh } for a page, { go } after something was done, null for an address it has not
 export async function merchAdmin(request, env, url, path) {
   const post = request.method === 'POST', form = post ? await request.formData() : null;
@@ -404,6 +426,12 @@ export async function merchAdmin(request, env, url, path) {
     if (found.order.invoice?.unsure) { delete found.order.invoice; await env.DB.prepare(`UPDATE merch_orders SET data = ? WHERE id = ?`).bind(JSON.stringify(found.order), Number(one[1])).run(); }
     await fulfil(env, Number(one[1]), url.origin);
     return { go: `/admin/merch/comanda/${one[1]}?spus=reluat` };
+  }
+  // the partner's whole catalogue: listed in one call, then read a few products at a time while the page stays open
+  if (path === '/admin/merch/catalog') {
+    if (post) { if (form.get('fa') !== 'citeste') return null; const got = await listCatalog(env); if (!got.ok) await keep(env, 'catalog', { ...(await kept(env, 'catalog', {})), on: false, error: got.error }); return { go: got.ok ? '/admin/merch/catalog?continua=da' : '/admin/merch/catalog?spus=eroare' }; }
+    if (url.searchParams.get('continua') === 'da' && (await kept(env, 'catalog', null))?.on) { const { left } = await readCatalog(env); if (!left) return { go: '/admin/merch/catalog?spus=citit' }; }
+    return catalogPage(env, url.searchParams);
   }
   if (path === '/admin/merch/tipar') return post ? null : printPage(env, url.searchParams.get('toate') === 'da');
   if (path === '/admin/merch/aprobare') return post ? null : approvalPage(env);
