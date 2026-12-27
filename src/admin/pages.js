@@ -243,6 +243,8 @@ textarea{display:block;width:100%;margin-top:6px;padding:12px 14px;font:inherit;
 .rows .main{flex:1 1 260px;display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:12px 0;text-decoration:none}
 .rows .nr{font-weight:700}.rows .who{font-weight:400}.rows .sum{font-weight:700;text-align:right;white-space:nowrap}.rows .sub{color:var(--graphite);font-size:14px}.rows .sub+.sub{text-align:right}
 .rows .sub.wide{grid-column:1/-1;text-align:left;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.chips .chip{margin-top:0;white-space:normal}
 .rows .act{margin:0 0 12px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
 .tabs a{padding:9px 15px;border-radius:var(--r-pill);background:var(--card);font-size:14px;font-weight:700;text-decoration:none}

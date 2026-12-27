@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { prepare } from '../src/admin/db.js';
-import { catalogSeen, kindOf, listCatalog, readCatalog } from '../src/merch/catalog.js';
+import { catalogRows, catalogSeen, kindOf, listCatalog, readCatalog } from '../src/merch/catalog.js';
 import { fakeD1 } from './d1.mjs';
 import { fakeKV } from './kv.mjs';
 
@@ -52,10 +52,13 @@ test('the catalogue is listed in one call, then read a few products at a time; o
   const seen = await catalogSeen(env);
   assert.deepEqual([seen.total.n, seen.total.read, seen.total.europe, seen.total.print, seen.total.sewn, seen.total.cut].map(Number), [4, 4, 3, 1, 1, 1]);
   assert.equal(seen.state.on, false);
-  const tee = seen.rows.find((r) => r.pf === 71), data = JSON.parse(tee.data);
+  const tee = (await catalogRows(env, 24)).find((r) => r.pf === 71), data = JSON.parse(tee.data);
   // of the T-shirt's three variants two are made in Europe; the cheaper one costs 10.95; a back print costs 5.25 more
   assert.deepEqual([tee.kind, tee.europe, tee.low, data.all, data.colours, data.files], ['print', 2, 1095, 3, ['White', 'Navy'], [['front', 'Front print', 0], ['back', 'Back print', 525]]]);
-  assert.equal(seen.rows.some((r) => r.pf === 900), false);
+  assert.deepEqual((await catalogRows(env, 24)).map((r) => r.pf), [71]);
+  // counted by the partner's category and kind, and by its type for what takes a print
+  assert.deepEqual(seen.groups.map((g) => [g.category, g.kind, Number(g.n)]).sort(), [[24, 'print', 1], [31, 'cut', 1], [42, 'sewn', 1]]);
+  assert.deepEqual(seen.types.map((t) => [t.type, Number(t.n)]), [['T-Shirt', 1]]);
 });
 
 test('a product the partner fails on is tried three times, after the others, then marked; too many calls stop the reading until the next one', async () => {
@@ -108,8 +111,11 @@ test('the admin page reads the catalogue for its owner and shows what is made in
   assert.deepEqual([next.status, next.headers.get('location')], [303, '/admin/merch/catalog?spus=citit']);
   const page = await (await get('/admin/merch/catalog?spus=citit')).text();
   assert.match(page, /Am citit catalogul furnizorului/); assert.match(page, /4 din 4 produse citite/);
-  assert.match(page, /Men’s clothing › T-shirts/); assert.match(page, /Unisex Staple T-Shirt/); assert.match(page, /de la 10,95/);
-  assert.doesNotMatch(page, /made only in America/);
+  // the first page counts by category and carries no product; a category shows its own
+  assert.match(page, /Men’s clothing › T-shirts/); assert.match(page, /1 cu zonă de tipar/); assert.doesNotMatch(page, /Unisex Staple T-Shirt/);
+  const one = await (await get('/admin/merch/catalog?c=24')).text();
+  assert.match(one, /Unisex Staple T-Shirt/); assert.match(one, /de la 10,95/); assert.match(one, /locuri de tipar: front, back/);
+  assert.doesNotMatch(one, /made only in America/); assert.doesNotMatch(one, /Classic Dad Hat/);
 });
 
 test('a reading left unfinished is carried on by the timed job', async () => {

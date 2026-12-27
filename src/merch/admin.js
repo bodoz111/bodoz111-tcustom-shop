@@ -6,7 +6,7 @@ import { seriesList, smartbillReady } from '../admin/smartbill.js';
 import { clean, esc, money, showDay, when } from '../admin/util.js';
 import { approvalDocument, approvalPage } from './approval.js';
 import { CARRY_STEP, CARRY_WAIT, carryKept, carryOn, carryStart } from './carry.js';
-import { catalogSeen, listCatalog, readCatalog } from './catalog.js';
+import { catalogRows, catalogSeen, listCatalog, readCatalog } from './catalog.js';
 import { aboutParts, makeProducts, picturesStep } from './make.js';
 import { leadWith, unplain, unsorted } from './lead.js';
 import { fulfil, letterOf, letterTrial, orderOf, seriesOf } from './orders.js';
@@ -369,24 +369,27 @@ async function saveProducts(env, form, origin) {
   return made.todo.length ? '/admin/merch/produse?continua=da' : '/admin/merch/produse?spus=facut';
 }
 
-// The partner's whole catalogue: how far its reading is, and what the partner makes in Europe, by its own categories
+// The partner's whole catalogue: how far its reading is, and what the partner makes in Europe, counted by its own
+// categories; the products of a category are shown when it is opened (?c=<category>)
 async function catalogPage(env, params) {
-  const { state, total, cats, rows } = await catalogSeen(env), said = params.get('spus') || '', n = (x) => Number(x) || 0;
+  const { state, total, cats, groups, types } = await catalogSeen(env), said = params.get('spus') || '', n = (x) => Number(x) || 0;
   const byId = new Map(cats.map((c) => [c.id, c]));
   const pathOf = (id) => { const out = []; for (let c = byId.get(id), k = 0; c && k < 6; c = byId.get(c.parent), k++) out.unshift(c.title); return out.join(' › ') || 'Fără categorie'; };
-  const KIND = { print: 'cu zonă de tipar', sewn: 'brodat', cut: 'croit din material tipărit', other: 'altfel' };
-  const groups = new Map();
-  for (const r of rows) { const k = pathOf(r.category); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
-  const list = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])), reading = Boolean(state?.on) && n(total.n) > n(total.read);
+  const KIND = { print: 'cu zonă de tipar', sewn: 'brodat', cut: 'croit din material tipărit', other: 'altfel' }, KINDS = { print: 'cu zonă de tipar', sewn: 'brodate', cut: 'croite din material tipărit', other: 'altfel' };
+  const byCat = new Map();
+  for (const g of groups) { if (!byCat.has(g.category)) byCat.set(g.category, {}); byCat.get(g.category)[g.kind] = n(g.n); }
+  const list = [...byCat.entries()].map(([id, kinds]) => ({ id, title: pathOf(id), kinds, n: Object.values(kinds).reduce((a, b) => a + b, 0) })).sort((a, b) => a.title.localeCompare(b.title));
+  const reading = Boolean(state?.on) && n(total.n) > n(total.read), open = params.get('c'), rows = open != null && /^\d+$/.test(open) ? await catalogRows(env, open) : null;
   const body = `${told({ citit: 'Am citit catalogul furnizorului.' }[said])}${told(said === 'eroare' ? `Catalogul nu a putut fi citit. ${state?.error || ''}` : state?.error, true)}
 ${panel('Citirea catalogului', `<p>${n(total.n) ? `${n(total.read)} din ${n(total.n)} produse citite${reading ? '. Citirea merge mai departe singură cât ții pagina deschisă.' : '.'}` : 'Catalogul nu a fost citit încă.'}</p>
 <form method="post" action="/admin/merch/catalog" class="acts"><button class="btn${n(total.n) ? ' ghost' : ' lime'}" name="fa" value="citeste"${printfulReady(env) ? '' : ' disabled'}>${n(total.n) ? 'Citește din nou catalogul' : 'Citește catalogul furnizorului'}</button></form>
 ${printfulReady(env) ? '' : '<p class="note">Cheia furnizorului nu este pusă în Cloudflare (PRINTFUL_TOKEN), așa că de aici nu se poate citi nimic.</p>'}
 ${n(total.read) ? `<dl class="nums"><div><dt>Făcute în Europa</dt><dd>${n(total.europe)}</dd></div><div><dt>Cu zonă de tipar</dt><dd>${n(total.print)}</dd></div><div><dt>Brodate</dt><dd>${n(total.sewn)}</dd></div><div><dt>Croite din material tipărit</dt><dd>${n(total.cut)}</dd></div><div><dt>Altfel</dt><dd>${n(total.other)}</dd></div><div><dt>Cu eroare la citire</dt><dd>${n(total.failed)}</dd></div></dl>` : ''}
 <p class="note">Magazinul vinde produsele făcute în Europa care primesc un design într-o zonă de tipar. Cele brodate și cele croite din material tipărit integral vin mai târziu.</p>`, { no: 1, aside: n(total.n) ? `${n(total.read)} din ${n(total.n)}` : '' })}
-${list.length ? panel('Produsele făcute în Europa, pe categoriile furnizorului', list.map(([title, items]) => `<details class="rest"><summary>${esc(title)} <span class="chip">${items.length}</span></summary>
-<ul class="rows">${items.map((r) => { const d = r.data ? JSON.parse(r.data) : {}; return `<li><span class="main"><span class="nr">${esc(r.title)} <span class="chip">${KIND[r.kind] || esc(r.kind)}</span></span><span class="sum">${r.low != null ? `de la ${price(r.low, 'ro', 'EUR')}` : ''}</span><span class="sub wide">produsul ${r.pf}; ${esc((r.techniques || 'fără tehnică').replace(/,/g, ', '))}; ${n(r.europe)} variante; locuri de tipar: ${esc((d.files || []).map((f) => f[0]).join(', ') || 'niciunul')}</span></span></li>`; }).join('\n')}</ul>
-</details>`).join('\n'), { no: 2, aside: `${rows.length} produse` }) : ''}`;
+${rows ? panel(esc(pathOf(Number(open))), `<p class="acts"><a class="btn ghost" href="/admin/merch/catalog">Toate categoriile</a></p>
+<ul class="rows">${rows.map((r) => { const d = r.data ? JSON.parse(r.data) : {}; return `<li><span class="main"><span class="nr">${esc(r.title)} <span class="chip">${KIND[r.kind] || esc(r.kind)}</span></span><span class="sum">${r.low != null ? `de la ${price(r.low, 'ro', 'EUR')}` : ''}</span><span class="sub wide">produsul ${r.pf}; ${esc(r.type || 'fără tip')}; ${esc((r.techniques || 'fără tehnică').replace(/,/g, ', '))}; ${n(r.europe)} variante; locuri de tipar: ${esc((d.files || []).map((f) => f[0]).join(', ') || 'niciunul')}</span></span></li>`; }).join('\n')}</ul>`, { no: 2, aside: `${rows.length} produse` })
+    : list.length ? `${panel('Produsele făcute în Europa, pe categoriile furnizorului', `<ul class="rows">${list.map((c) => `<li><a class="main" href="/admin/merch/catalog?c=${c.id}"><span class="nr">${esc(c.title)}</span><span class="sum">${c.n}</span><span class="sub wide">${Object.keys(KINDS).filter((k) => c.kinds[k]).map((k) => `${c.kinds[k]} ${KINDS[k]}`).join('; ')}</span></a></li>`).join('\n')}</ul>`, { no: 2, aside: list.length === 1 ? 'o categorie' : `${list.length} categorii` })}
+${types.length ? panel('Cele cu zonă de tipar, pe tipurile furnizorului', `<p class="chips">${types.map((t) => `<span class="chip">${esc(t.type || 'fără tip')} ${n(t.n)}</span>`).join(' ')}</p>`, { no: 3, aside: types.length === 1 ? 'un tip' : `${types.length} tipuri` }) : ''}` : ''}`;
   return { title: 'Magazin: catalogul furnizorului', body: frame('catalog', 'Catalogul furnizorului', 'Tot ce face furnizorul în Europa. De aici se alege gama magazinului.', body), ...(reading ? { refresh: '/admin/merch/catalog?continua=da', wait: 1 } : {}) };
 }
 

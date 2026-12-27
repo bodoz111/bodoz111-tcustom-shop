@@ -80,12 +80,20 @@ export async function readCatalog(env, ms = 6000, most = 12) {
   return { left };
 }
 
-// What the catalogue holds, for the admin: how far the reading is, and the products made in Europe by the partner's
-// category and by how they take a design.
+// What the catalogue holds, for the admin: how far the reading is, and the products made in Europe counted by the
+// partner's category, by how they take a design, and (those with a print area) by the partner's type of product.
+// The products themselves are read a category at a time (catalogRows): the page never carries the whole catalogue.
 export async function catalogSeen(env) {
   const state = await kept(env, 'catalog', null);
   const total = await env.DB.prepare(`SELECT COUNT(*) AS n, SUM(read_at IS NOT NULL) AS read, SUM(europe > 0) AS europe, SUM(europe > 0 AND kind = 'print') AS print, SUM(europe > 0 AND kind = 'sewn') AS sewn, SUM(europe > 0 AND kind = 'cut') AS cut, SUM(europe > 0 AND kind = 'other') AS other, SUM(read_at IS NOT NULL AND error IS NOT NULL) AS failed FROM bases WHERE gone = 0`).first();
   const { results: cats } = await env.DB.prepare(`SELECT id, parent, title FROM base_categories`).all();
-  const { results: rows } = await env.DB.prepare(`SELECT pf, title, type, category, kind, techniques, europe, low, data FROM bases WHERE gone = 0 AND europe > 0 ORDER BY category, title`).all();
-  return { state, total: total || {}, cats, rows };
+  const { results: groups } = await env.DB.prepare(`SELECT category, kind, COUNT(*) AS n FROM bases WHERE gone = 0 AND europe > 0 GROUP BY category, kind`).all();
+  const { results: types } = await env.DB.prepare(`SELECT type, COUNT(*) AS n FROM bases WHERE gone = 0 AND europe > 0 AND kind = 'print' GROUP BY type ORDER BY n DESC, type`).all();
+  return { state, total: total || {}, cats, groups, types };
+}
+
+// The products made in Europe of one of the partner's categories
+export async function catalogRows(env, category) {
+  const { results } = await env.DB.prepare(`SELECT pf, title, type, category, kind, techniques, europe, low, data FROM bases WHERE gone = 0 AND europe > 0 AND category = ? ORDER BY title LIMIT 400`).bind(Number(category) || 0).all();
+  return results;
 }
