@@ -51,6 +51,11 @@ export function placesOf(files, techniques = []) {
   if (transfer) return made(transfer, one('back_dtf', 'back_dtf_tote'), one('short_sleeve_left_dtf', 'long_sleeve_left_dtf'), one('short_sleeve_right_dtf', 'long_sleeve_right_dtf'), 'DTFILM');
   return has.has('default') ? made('default', '', '', '', '') : null;
 }
+// A thing that closes with a zip down its front: a print in the middle of its chest is cut by the zip, so its design
+// goes large on the back, the front stays plain, and its first picture shows the back (the owner, 27 December 2026).
+export const isZip = (title = '') => /\bzip\b/i.test(title);
+// the place of the one print a look has: the front, or the back where the front is split
+export const mainPlace = (ware) => (isZip(ware.title) && ware.places?.back ? 'back' : 'front');
 // a thing that is round, whose print area goes all the way round it: what is drunk from (not a coaster), a bowl
 export const isWrap = (section, title = '') => (section === 'cani' && !/coaster/i.test(title)) || /\bbowl\b/i.test(title);
 // how a design is fitted in a place of a product of this department (designs.js): on clothes a large print on the

@@ -6,7 +6,7 @@ import { prepare } from '../src/admin/db.js';
 import { artFile, coloursOrder, fitIn } from '../src/merch/designs.js';
 import { burstAfter, burstWait, coloursFor, familyOf, frontPictures, isDark, looksSeen, looksTick } from '../src/merch/looks.js';
 import { keep, kept } from '../src/merch/store.js';
-import { fitKind, isWrap, lookRank, placesOf, sectionOf, settle } from '../src/merch/wares.js';
+import { fitKind, isWrap, isZip, lookRank, mainPlace, placesOf, sectionOf, settle } from '../src/merch/wares.js';
 import { fakeD1 } from './d1.mjs';
 import { fakeKV } from './kv.mjs';
 
@@ -88,7 +88,12 @@ const DETAIL = {
   19: { product: { id: 19, title: 'White Glossy Mug', brand: '', model: '', currency: 'EUR', description: 'A mug.', techniques: [{ key: 'SUBLIMATION', is_default: true }], files: [{ type: 'default', title: 'Print file', additional_price: '0' }], options: [] },
     variants: [{ id: 1320, color: 'White', color_code: '#ffffff', size: '11 oz', price: '5.75', image: '', ...REGION }, { id: 4830, color: 'White', color_code: '#ffffff', size: '15 oz', price: '7.50', image: '', ...REGION }] },
 };
+const ZIPS = [['Navy', '#212642'], ['White', '#ffffff'], ['Heather Grey', '#cececc']].flatMap(([c, cc], n) => ['S', 'M', 'L'].map((s, k) => V(9000 + n * 10 + k, c, cc, s)));
+DETAIL[692] = { product: { id: 692, title: 'Unisex Heavy Blend Zip Hoodie | Gildan 18600', brand: 'Gildan', model: '18600', currency: 'EUR', description: 'A zip hoodie.', techniques: [{ key: 'DTG', is_default: true }], files: [{ type: 'front', title: 'Front print', additional_price: '0' }, { type: 'back', title: 'Back print', additional_price: '5.25' }], options: [] },
+  variants: ZIPS.map((v) => ({ id: v.id, color: v.c, color_code: v.cc, size: v.s, price: '22.95', image: '', ...REGION })) };
 const PRINT = {
+  692: { product_id: 692, available_placements: { front: 'Front print', back: 'Back print' }, printfiles: [{ printfile_id: 7, width: 1800, height: 2400, dpi: 150, fill_mode: 'fit' }, { printfile_id: 8, width: 1500, height: 1800, dpi: 150, fill_mode: 'fit' }],
+    variant_printfiles: ZIPS.map((v) => ({ variant_id: v.id, placements: { front: 8, back: 7 } })), option_groups: ['Flat'], options: ['Front', 'Back'] },
   71: { product_id: 71, available_placements: { front: 'Front print', back: 'Back print', sleeve_left: 'Left sleeve', sleeve_right: 'Right sleeve' }, printfiles: [{ printfile_id: 1, width: 1800, height: 2400, dpi: 150, fill_mode: 'fit' }, { printfile_id: 2, width: 600, height: 525, dpi: 150, fill_mode: 'fit' }],
     variant_printfiles: TEES.map((v) => ({ variant_id: v.id, placements: { front: 1, back: 1, sleeve_left: 2, sleeve_right: 2 } })), option_groups: ['Flat', 'Men’s', 'Women’s'], options: ['Front', 'Back', 'Left', 'Right'] },
   19: { product_id: 19, available_placements: { default: 'Print file' }, printfiles: [{ printfile_id: 5, width: 2700, height: 1050, dpi: 300, fill_mode: 'fit' }], variant_printfiles: [{ variant_id: 1320, placements: { default: 5 } }, { variant_id: 4830, placements: { default: 5 } }], option_groups: ['Default'], options: ['Front view', 'Handle on left'] },
@@ -313,4 +318,29 @@ test('a product that refuses kinds and views is asked again its plain way, and f
   await looksTick(env, QUICK);
   const again = await look(env, 19, 'motto');
   assert.deepEqual([again.state, again.data.w, Object.keys(again.data.pics)], ['ready', 1, ['white']]);
+});
+
+test('a product with a zip takes the design large on its back: the zip would cut a print on the chest', async () => {
+  assert.deepEqual([isZip('Unisex Heavy Blend Zip Hoodie | Gildan 18600'), isZip('Unisex Premium Full Zip Hoodie | Lane Seven LS14003'), isZip('Unisex Heavy Blend Hoodie | Gildan 18500'), isZip('Zipper Pouch')], [true, true, false, false]);
+  assert.deepEqual([mainPlace({ title: 'Zip Hoodie', places: { front: 'front', back: 'back' } }), mainPlace({ title: 'Zip Hoodie', places: { front: 'front', back: '' } }), mainPlace({ title: 'Hoodie', places: { front: 'front', back: 'back' } })], ['back', 'front', 'front']);
+  const env = await newEnv(), seen = partner(), at = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO bases (pf, title, category, kind, techniques, europe, low, listed_at, read_at, data) VALUES (692, 'Unisex Heavy Blend Zip Hoodie | Gildan 18600', 24, 'print', 'DTG,EMBROIDERY', 9, 2295, ?, ?, ?)`).bind(at, at, JSON.stringify({ files: F('front', 'back', 'sleeve_left', 'sleeve_right') })).run();
+  await settle(env); await env.DB.prepare(`UPDATE wares SET sold = 0 WHERE pf <> 692`).run();
+  // a look of it made the old way, on the front, is made again
+  await env.DB.prepare(`UPDATE looks SET state = 'ready', data = '{"m":2,"colours":[],"parts":[],"pics":{}}' WHERE pf = 692 AND design = 'varsity'`).run();
+  await keep(env, 'looks', { on: true, origin: 'https://tcustom.shop' });
+  await looksTick(env, QUICK);
+  const [dark] = seen.asked;
+  // the back alone, large and from near the top, in the back's own print area; seen from behind
+  assert.deepEqual([dark.pf, dark.variant_ids, dark.files.map((f) => f.placement), dark.options], [692, [9001], ['back'], ['Back']]);
+  assert.deepEqual(dark.files[0].position, { area_width: 1800, area_height: 2400, width: 1440, height: 1387, top: 120, left: 180 });
+  await looksTick(env, QUICK);
+  const made = await look(env, 692, 'varsity');
+  assert.deepEqual([made.state, made.data.z, Object.keys(made.data.pics.navy)], ['ready', 1, ['b']]);
+  // the picture kept is the product alone seen from behind
+  const bytes = await env.FILES.get('merch/b692/varsity-navy-b1.jpg', { type: 'arrayBuffer' }).then((b) => new TextDecoder().decode(new Uint8Array(b).slice(3)));
+  assert.equal(bytes, '/gt-1/9001/back-from-behind.jpg');
+  // of the partner's pictures of a back, the one from behind comes first
+  const P = (url, kind, view) => ({ title: view, option: view, option_group: kind, url: `https://pics.example/${url}` });
+  assert.deepEqual(frontPictures([{ placement: 'back', mockup_url: 'https://pics.example/worn-back.jpg', extra: [P('worn-back.jpg', 'Men’s', 'Back'), P('flat-front.jpg', 'Flat', 'Front'), P('flat-back.jpg', 'Flat', 'Back')] }], 'Flat', true, 'back'), ['https://pics.example/flat-back.jpg', 'https://pics.example/worn-back.jpg']);
 });

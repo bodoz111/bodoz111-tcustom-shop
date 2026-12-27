@@ -1,6 +1,7 @@
-// A "look" is one product the shop sells with one design on its front. Each look is shown in the colour the design
-// goes best on and in two more, and its pictures are the partner's own mock-ups of exactly that: the master of the
-// design placed in the product's front print area, and nothing else on the product. (A mock-up shows every print it
+// A "look" is one product the shop sells with one design on its front (on its back, where a zip splits the front:
+// wares.js, mainPlace). Each look is shown in the colour the design goes best on and in two more, and its pictures
+// are the partner's own mock-ups of exactly that: the master of the design placed in that one print area, and
+// nothing else on the product. (A mock-up shows every print it
 // is given, on every view: a front made together with a back and sleeves shows the sleeves printed too. The prints a
 // buyer adds are therefore not part of a look: their picture is made for the very combination that buyer chose.)
 //
@@ -13,7 +14,7 @@ import { asking } from './make.js';
 import { printful } from './printful.js';
 import { areaOf } from './range.js';
 import { catalogOne, keep, kept } from './store.js';
-import { MAIN, WORN, fitKind, isWrap, settle, wareRead } from './wares.js';
+import { MAIN, WORN, fitKind, isWrap, mainPlace, settle, wareRead } from './wares.js';
 import { colourSlug } from './words.js';
 
 const MADE = 2;               // how looks are made now; a look made another way is made again (1: with the prints a
@@ -32,7 +33,7 @@ const RESET = 61500;          // the rest: this long since the last request it t
 const STREAK = 3;             // the same refusal this many times in a row is not about one look: the making rests
 const REST = 30 * 60000;
 const FRESH = 20000;          // a mock-up is not looked for sooner than this after it was asked for (the partner says ten seconds)
-const LETTER = { front: 'f' };
+const LETTER = { front: 'f', back: 'b' };
 
 // ---- colours
 const rgbOf = (cc) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(cc || '').trim()); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null; };
@@ -81,11 +82,12 @@ export function coloursFor(design, variants, most = COLOURS) {
 
 // ---- what is asked of the partner
 // The requests one look takes: its colours grouped by the version of the art they take and by their print area.
-// [{ dark, vs: [variant], areas: [['front', [width, height]]] }]; a colour with no print area for the front is left out.
+// [{ dark, vs: [variant], areas: [[place, [width, height]]] }], the place being the one a look of this product has;
+// a colour with no print area there is left out.
 export function partsOf(ware, print, colours) {
-  const groups = new Map();
+  const groups = new Map(), place = mainPlace(ware);
   for (const col of colours) {
-    const area = areaOf(print, col.v, ware.places.front), areas = area ? [['front', area]] : [];
+    const area = areaOf(print, col.v, ware.places[place]), areas = area ? [[place, area]] : [];
     if (!area) continue;
     const sign = `${col.dark ? 'd' : 'l'}|${areas.map(([p, a]) => `${p}:${a.join('x')}`).join(',')}`;
     if (!groups.has(sign)) groups.set(sign, { dark: col.dark, vs: [], areas });
@@ -124,7 +126,9 @@ async function askNext(env, origin, streak = { error: '', n: 0 }) {
     data.pics = {};
     // (made with the fit for round things: a look of a round thing made without it is made again)
     if (isWrap(ware.section, ware.title)) data.w = 1; else delete data.w;
-    if (!data.parts.length) { await failLook(env, row, data, `fără zonă de tipar pentru „${ware.places.front}” la variantele alese`, true); return 'again'; }
+    // (made with the print on the back, as a thing with a zip is: a look of such a thing made on the front is made again)
+    if (mainPlace(ware) === 'back') data.z = 1; else delete data.z;
+    if (!data.parts.length) { await failLook(env, row, data, `fără zonă de tipar pentru „${ware.places[mainPlace(ware)]}” la variantele alese`, true); return 'again'; }
   }
   const part = data.parts.find((p) => !p.task && !p.done);
   if (!part) { await saveLook(env, row.pf, row.design, 'asked', data, { tries: row.tries }); return 'again'; }
@@ -151,20 +155,21 @@ async function askNext(env, origin, streak = { error: '', n: 0 }) {
   return 'asked';
 }
 
-// The pictures kept of a look's front, of what the partner made for one colour: the product alone, on a plain ground
-// and seen from the front, first (the partner's own first picture is often one with people in it), then one more:
-// somebody wearing or holding it, else another view. On clothes ("strict") a view of another side is never taken.
-const SIDE = /back|left|right|label|inside|detail|zoom|close/i, WORN_KIND = /\b(men'?s?|women'?s?|unisex|models?|person|people|kids?|youth|boys?|girls?|toddlers?|bab(y|ies)|couple'?s?|on[- ]body|lifestyle)\b/i;
-export function frontPictures(mine, plain, strict) {
+// The pictures kept of a look, of what the partner made for one colour: the product alone, on a plain ground and
+// seen from the side that carries the print ("side": front, or back), first (the partner's own first picture is
+// often one with people in it), then one more: somebody wearing or holding it, else another view. On clothes
+// ("strict") a view of another side is never taken.
+const NEVER = /label|inside|detail|zoom|close/i, sideOfView = (v) => (/back/i.test(v) ? 'back' : /left/i.test(v) ? 'left' : /right/i.test(v) ? 'right' : 'front'), WORN_KIND = /\b(men'?s?|women'?s?|unisex|models?|person|people|kids?|youth|boys?|girls?|toddlers?|bab(y|ies)|couple'?s?|on[- ]body|lifestyle)\b/i;
+export function frontPictures(mine, plain, strict, side = 'front') {
   const all = [];
   for (const m of mine) {
     const twin = (m.extra || []).find((x) => x.url && x.url === m.mockup_url);
     all.push({ url: m.mockup_url, kind: `${twin?.option_group || ''}`, view: `${twin?.option || twin?.title || ''}`, main: true });
     for (const x of m.extra || []) all.push({ url: x.url, kind: `${x.option_group || ''}`, view: `${x.option || x.title || ''}`, main: false });
   }
-  const good = all.filter((x, n) => /^https:\/\//.test(x.url || '') && all.findIndex((y) => y.url === x.url) === n), front = (x) => !SIDE.test(x.view);
+  const good = all.filter((x, n) => /^https:\/\//.test(x.url || '') && all.findIndex((y) => y.url === x.url) === n), front = (x) => !NEVER.test(x.view) && sideOfView(x.view) === side, named = new RegExp(`^${side}( \\d+)?$`, 'i');
   const alone = (x) => (plain ? x.kind === plain : !WORN_KIND.test(x.kind));
-  const first = good.find((x) => alone(x) && /^front( \d+)?$/i.test(x.view.trim())) || good.find((x) => alone(x) && front(x)) || good.find((x) => front(x)) || good[0];
+  const first = good.find((x) => alone(x) && named.test(x.view.trim())) || good.find((x) => alone(x) && front(x)) || good.find((x) => front(x)) || good[0];
   const second = good.find((x) => x !== first && !alone(x) && front(x)) || (strict ? null : good.find((x) => x !== first && x.kind === first?.kind)) || null;
   return [first, second].filter(Boolean).slice(0, FRONT_PICTURES).map((x) => x.url);
 }
@@ -180,7 +185,7 @@ async function copyPictures(env, row, data, ware, part, mockups) {
       // (the partner's pictures of this place on this colour; all of the colour's, where one place alone was asked
       // for and the partner calls it otherwise in its answer)
       const type = ware.places[place], ofColour = mockups.filter((m) => !Array.isArray(m.variant_ids) || m.variant_ids.includes(v)), named = ofColour.filter((m) => m.placement === type);
-      const mine = named.length ? named : ofColour, urls = frontPictures(mine, part.plain || '', strict), made = [];
+      const mine = named.length ? named : ofColour, urls = frontPictures(mine, part.plain || '', strict, place === 'back' ? 'back' : 'front'), made = [];
       for (const [n, url] of urls.entries()) {
         const picture = await fetch(url, { signal: AbortSignal.timeout(20000) }).catch(() => null);
         if (!picture?.ok) continue;
@@ -212,7 +217,7 @@ async function collect(env, fresh = FRESH) {
       const pics = await copyPictures(env, row, data, ware, part, got.result.mockups || []);
       if (!pics) { await keep(env, 'looks', { ...(await kept(env, 'looks', {})), on: false, error: 'Cloudflare nu a primit o poză în depozitul de fișiere. Pozele făcute până acum rămân.' }); return false; }
       // a colour whose front did not come is asked for again
-      const whole = part.vs.every((v) => { const c = data.colours.find((x) => x.v === v); return pics[colourSlug(c?.c || '') || 'one']?.f?.length; });
+      const letter = LETTER[part.areas[0]?.[0]] || 'f', whole = part.vs.every((v) => { const c = data.colours.find((x) => x.v === v); return pics[colourSlug(c?.c || '') || 'one']?.[letter]?.length; });
       for (const [slug, by] of Object.entries(pics)) data.pics[slug] = { ...(data.pics[slug] || {}), ...by };
       changed = true;
       if (whole) part.done = true; else { part.fails = (part.fails || 0) + 1; if (part.fails >= TRIES) failed = `partenerul nu a dat poza din față (a dat: ${[...new Set((got.result.mockups || []).map((m) => clean(m.placement, 30)))].join(', ') || 'nimic'})`; }
@@ -251,6 +256,10 @@ export async function looksTick(env, { reset = RESET, fresh = FRESH } = {}) {
     await settle(env);
     // a look made the way looks were made before is made again
     await env.DB.prepare(`UPDATE looks SET state = 'todo', data = NULL, at = NULL, tries = 0, error = NULL WHERE state IN ('asked', 'ready', 'failed') AND (data IS NULL OR data NOT LIKE ?)`).bind(`%"m":${MADE}%`).run();
+    // ... and so is a look of a thing with a zip that was made with the print on its front
+    const { results: zips } = await env.DB.prepare(`SELECT w.pf, w.places, b.title FROM wares w JOIN bases b ON b.pf = w.pf WHERE w.sold = 1 AND b.title LIKE '%zip%'`).all();
+    const backs = zips.filter((w) => mainPlace({ title: w.title, places: w.places ? JSON.parse(w.places) : null }) === 'back').map((w) => Number(w.pf));
+    if (backs.length) await env.DB.prepare(`UPDATE looks SET state = 'todo', data = NULL, at = NULL, tries = 0, error = NULL WHERE state IN ('asked', 'ready') AND data NOT LIKE '%"z":1%' AND pf IN (${backs.join(',')})`).run();
     await env.DB.prepare(`UPDATE looks SET state = 'todo', data = NULL, at = NULL, tries = 0, error = NULL WHERE state IN ('asked', 'ready') AND data NOT LIKE '%"w":1%' AND pf IN (SELECT w.pf FROM wares w JOIN bases b ON b.pf = w.pf WHERE (w.section = 'cani' AND b.title NOT LIKE '%oaster%') OR b.title LIKE '%Bowl%')`).run();
     for (let turn = 0, asked = 0; turn < 8 && asked < LIMIT; turn++) {
       if (!(await collect(env, fresh))) return;

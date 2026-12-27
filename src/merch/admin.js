@@ -402,7 +402,7 @@ async function looksPage(env, params) {
   const { state, counts, failed, made, sections } = await looksSeen(env), said = params.get('spus') || '', n = (x) => Number(x) || 0;
   const total = Object.values(counts).reduce((a, b) => a + b, 0), wares = sections.reduce((a, s) => a + n(s.n), 0), nameOf = (d) => (DESIGNS.find((x) => x[0] === d) || [])[2] || d;
   const dept = (key) => (DEPTS.find((d) => d[0] === key) || [])[1] || key || 'fără raion';
-  const first = (data) => { const pics = data?.pics || {}, c = (data?.colours || []).map((x) => pics[colourSlug(x.c) || 'one']?.f?.[0]).find(Boolean); return c || Object.values(pics).map((p) => p.f?.[0]).find(Boolean) || ''; };
+  const first = (data) => { const pics = data?.pics || {}, of = (p) => (p?.f || p?.b)?.[0], c = (data?.colours || []).map((x) => of(pics[colourSlug(x.c) || 'one'])).find(Boolean); return c || Object.values(pics).map(of).find(Boolean) || ''; };
   const open = params.get('p'), mine = open && /^\d+$/.test(open) ? await looksOf(env, open) : null;
   const paused = state?.pause && Date.now() < state.pause;
   const body = `${told({ pornit: 'Am pornit facerea pozelor. Merge singură, în fundal, și cu pagina închisă.', oprit: 'Am oprit facerea pozelor. Cele făcute rămân.', iar: 'Cele la care renunțasem intră din nou la rând.' }[said])}${told(state?.error, true)}
