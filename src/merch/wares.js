@@ -51,9 +51,11 @@ export function placesOf(files, techniques = []) {
   if (transfer) return made(transfer, one('back_dtf', 'back_dtf_tote'), one('short_sleeve_left_dtf', 'long_sleeve_left_dtf'), one('short_sleeve_right_dtf', 'long_sleeve_right_dtf'), 'DTFILM');
   return has.has('default') ? made('default', '', '', '', '') : null;
 }
+// a thing that is round, whose print area goes all the way round it: what is drunk from (not a coaster), a bowl
+export const isWrap = (section, title = '') => (section === 'cani' && !/coaster/i.test(title)) || /\bbowl\b/i.test(title);
 // how a design is fitted in a place of a product of this department (designs.js): on clothes a large print on the
-// chest and the back, a small one elsewhere; in the middle on everything else
-export const fitKind = (section, places, place) => (place === 'front' || place === 'back' ? (WORN.has(section) ? (/chest_left|hat/.test(places[place]) ? 'small' : 'chest') : /hat/.test(places[place]) ? 'small' : 'flat') : 'small');
+// chest and the back, a small one elsewhere; on a round thing the part seen from the front; in the middle on the rest
+export const fitKind = (section, places, place, title = '') => (place === 'front' || place === 'back' ? (WORN.has(section) ? (/chest_left|hat/.test(places[place]) ? 'small' : 'chest') : /hat/.test(places[place]) ? 'small' : isWrap(section, title) ? 'wrap' : 'flat') : 'small');
 
 // A look's turn in the making of pictures: every design on the first products, design by design; then one design
 // on every other product (so each is seen once, early); then the rest, product by product.

@@ -29,8 +29,10 @@ export const coloursOrder = (design) => [...new Set([...(FIRST[design] || []), .
 
 // Where a design sits in a print area of [width, height] dots, as the partner wants it said:
 // "chest" a large print on clothes, from near the top of the area; "small" a print in a small area (a sleeve, a cap,
-// the left of the chest), as large as the area takes; "flat" a print in the middle of a thing that is not worn.
-const ROOM = { chest: [0.8, 0.8, 0.05], small: [0.92, 0.92, null], flat: [0.8, 0.8, null] };
+// the left of the chest), as large as the area takes; "flat" a print in the middle of a thing that is not worn;
+// "wrap" a print on a thing that is round (a mug, a bottle): its area goes all the way round, so the design takes
+// the part of it seen from the front (four fifths of a bottle's area went round its sides, 27 December 2026).
+const ROOM = { chest: [0.8, 0.8, 0.05], small: [0.92, 0.92, null], flat: [0.8, 0.8, null], wrap: [0.36, 0.8, null] };
 export function fitIn(kind, [aw, ah], [iw, ih]) {
   const [w, h, top] = ROOM[kind] || ROOM.flat, scale = Math.min((aw * w) / iw, (ah * h) / ih);
   const width = Math.round(iw * scale), height = Math.round(ih * scale);

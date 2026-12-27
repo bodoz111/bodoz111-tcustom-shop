@@ -13,7 +13,7 @@ import { asking } from './make.js';
 import { printful } from './printful.js';
 import { areaOf } from './range.js';
 import { catalogOne, keep, kept } from './store.js';
-import { MAIN, WORN, fitKind, settle, wareRead } from './wares.js';
+import { MAIN, WORN, fitKind, isWrap, settle, wareRead } from './wares.js';
 import { colourSlug } from './words.js';
 
 const MADE = 2;               // how looks are made now; a look made another way is made again (1: with the prints a
@@ -94,9 +94,10 @@ export function partsOf(ware, print, colours) {
   return [...groups.values()];
 }
 // the files of one request: the design's master for that kind of product, placed in each area
-export const filesOf = (design, ware, part, origin) => part.areas.map(([place, area]) => ({ place, type: ware.places[place], url: `${origin}/assets/merch/${artFile(design, part.dark)}`, position: fitIn(fitKind(ware.section, ware.places, place), area, artSize(design)) }));
+export const filesOf = (design, ware, part, origin) => part.areas.map(([place, area]) => ({ place, type: ware.places[place], url: `${origin}/assets/merch/${artFile(design, part.dark)}`, position: fitIn(fitKind(ware.section, ware.places, place, ware.title), area, artSize(design)) }));
 
-const wareOf = async (env, pf) => { const w = await env.DB.prepare(`SELECT pf, section, places, sold, rank, single, read_at FROM wares WHERE pf = ?`).bind(pf).first(); return w ? { ...w, places: w.places ? JSON.parse(w.places) : null } : null; };
+// ("single": the partner refuses kinds and views for this product; it is asked its plain way)
+const wareOf = async (env, pf) => { const w = await env.DB.prepare(`SELECT w.pf, w.section, w.places, w.sold, w.rank, w.single, w.read_at, b.title FROM wares w JOIN bases b ON b.pf = w.pf WHERE w.pf = ?`).bind(pf).first(); return w ? { ...w, places: w.places ? JSON.parse(w.places) : null } : null; };
 const saveLook = (env, pf, design, state, data, more = {}) => env.DB.prepare(`UPDATE looks SET state = ?, data = ?, at = ?, tries = ?, error = ? WHERE pf = ? AND design = ?`).bind(state, JSON.stringify({ ...data, m: MADE }), now(), more.tries ?? 0, more.error ?? null, pf, design).run();
 // a look that could not be asked for or made: its next turn comes later; after a few times it is given up ("soft":
 // the refusal is not about this look, so the turn does not count)
@@ -121,17 +122,24 @@ async function askNext(env, origin, streak = { error: '', n: 0 }) {
     data.parts = partsOf(ware, product.print, data.colours).map((p) => ({ ...p, task: null, since: null, done: false }));
     data.colours = data.colours.filter((c) => data.parts.some((p) => p.vs.includes(c.v)));
     data.pics = {};
+    // (made with the fit for round things: a look of a round thing made without it is made again)
+    if (isWrap(ware.section, ware.title)) data.w = 1; else delete data.w;
     if (!data.parts.length) { await failLook(env, row, data, `fără zonă de tipar pentru „${ware.places.front}” la variantele alese`, true); return 'again'; }
   }
   const part = data.parts.find((p) => !p.task && !p.done);
   if (!part) { await saveLook(env, row.pf, row.design, 'asked', data, { tries: row.tries }); return 'again'; }
   const files = filesOf(row.design, ware, part, origin), body = { variant_ids: part.vs, format: 'jpg', width: 1000, files: files.map((f) => ({ placement: f.type, image_url: f.url, position: f.position })) };
   // the plain kind of picture; for the first products one more kind, with somebody wearing or holding the product
-  const ask = asking(product.print, files.map((f) => f.type), WORN.has(ware.section), MAIN.includes(row.pf) ? 1 : 0);
-  let got = await printful(env, `/mockup-generator/create-task/${row.pf}`, { method: 'POST', body: { ...body, ...ask } });
+  const ask = ware.single ? {} : asking(product.print, files.map((f) => f.type), WORN.has(ware.section), MAIN.includes(row.pf) ? 1 : 0);
+  const create = (what) => { requests += 1; return printful(env, `/mockup-generator/create-task/${row.pf}`, { method: 'POST', body: what }); };
+  let got = await create({ ...body, ...ask });
   note(`cer ${row.pf} ${row.design} (${part.vs.length} culori): ${got.ok ? 'primit' : `${got.status} ${got.error}`}`);
-  // a kind or a view the partner does not take for this product: asked again its plain way
-  if (!got.ok && ask.option_groups && got.status !== 429 && /option/i.test(got.error || '')) got = await printful(env, `/mockup-generator/create-task/${row.pf}`, { method: 'POST', body });
+  // a kind or a view the partner does not take for this product: asked again its plain way, and from now on so
+  if (!got.ok && ask.option_groups && got.status !== 429 && /option/i.test(got.error || '')) {
+    got = await create(body); delete ask.option_groups;
+    note(`cer ${row.pf} ${row.design} fără feluri și unghiuri: ${got.ok ? 'primit' : `${got.status} ${got.error}`}`);
+    if (got.ok) await env.DB.prepare(`UPDATE wares SET single = 1 WHERE pf = ?`).bind(row.pf).run();
+  }
   if (!got.ok && (got.status === 429 || /too many|rate limit/i.test(got.error || ''))) return { wait: Math.min(180, Math.max(5, Number(/(\d+)\s*sec/i.exec(got.error || '')?.[1]) || 60)) };
   if (!got.ok || !got.result?.task_key) {
     const why = clean(got.error || 'răspuns fără cheie de sarcină', 300), n = streak.error === why ? streak.n + 1 : 1;
@@ -219,6 +227,8 @@ async function collect(env, fresh = FRESH) {
 // A short diary of what was asked of the partner and how it answered, kept with the state (the last forty lines):
 // the way to see what pace the partner really allows. [time, what]
 const diary = [];
+// how many requests for mock-ups were sent to the partner (it counts every one, the refused ones too)
+let requests = 0;
 const note = (what) => { diary.push([new Date().toISOString().slice(11, 19), clean(what, 120)]); };
 
 // How long to wait before the next request, by what the partner has taken since its last rest: { n, last }
@@ -236,25 +246,26 @@ export async function looksTick(env, { reset = RESET, fresh = FRESH } = {}) {
   diary.length = 0;
   let pause = 0, error = state.error || '', burst = state.burst?.last ? { n: Number(state.burst.n) || 0, last: Number(state.burst.last) } : { n: 0, last: 0 }, streak = state.streak || { error: '', n: 0 };
   // what a request changed is kept at once: the next minute must know of it whatever becomes of this one
-  const sent = async () => { burst = burstAfter(burst, Date.now(), reset); await keep(env, 'looks', { ...(await kept(env, 'looks', {})), burst }); };
+  const sent = async (n) => { for (let k = 0; k < n; k++) burst = burstAfter(burst, Date.now(), reset); await keep(env, 'looks', { ...(await kept(env, 'looks', {})), burst }); };
   try {
     await settle(env);
     // a look made the way looks were made before is made again
     await env.DB.prepare(`UPDATE looks SET state = 'todo', data = NULL, at = NULL, tries = 0, error = NULL WHERE state IN ('asked', 'ready', 'failed') AND (data IS NULL OR data NOT LIKE ?)`).bind(`%"m":${MADE}%`).run();
+    await env.DB.prepare(`UPDATE looks SET state = 'todo', data = NULL, at = NULL, tries = 0, error = NULL WHERE state IN ('asked', 'ready') AND data NOT LIKE '%"w":1%' AND pf IN (SELECT w.pf FROM wares w JOIN bases b ON b.pf = w.pf WHERE (w.section = 'cani' AND b.title NOT LIKE '%oaster%') OR b.title LIKE '%Bowl%')`).run();
     for (let turn = 0, asked = 0; turn < 8 && asked < LIMIT; turn++) {
       if (!(await collect(env, fresh))) return;
       // never more than the partner takes; what does not fit in this minute waits for the next
       const rest = burstWait(burst, Date.now(), reset);
       if (rest > 0) { if (Date.now() - t + rest > 50000) break; await new Promise((done) => setTimeout(done, rest)); if (!(await collect(env, fresh))) return; }
-      const did = await askNext(env, state.origin, streak);
+      const before = requests, did = await askNext(env, state.origin, streak), made = requests - before;
       if (did === 'none') break;
       // refused as too many: nothing more until the partner's own rest has passed, then it counts from nothing
       if (did?.wait) { pause = Date.now() + did.wait * 1000 + 1500; burst = { n: 0, last: 0 }; break; }
       if (did?.failed) {
-        await sent(); streak = { error: did.failed, n: did.n };
+        await sent(made); streak = { error: did.failed, n: did.n };
         if (did.n >= STREAK) { pause = Date.now() + REST; error = `Furnizorul a refuzat de ${STREAK} ori la rând: ${did.failed} Mai încerc peste o jumătate de oră.`; break; }
       }
-      if (did === 'asked') { asked += 1; error = ''; streak = { error: '', n: 0 }; await sent(); }
+      if (did === 'asked') { asked += 1; error = ''; streak = { error: '', n: 0 }; await sent(made); }
     }
   } catch (problem) { error = clean(String(problem?.message || problem), 300); console.log('the looks could not be made', error); } finally {
     const last = await kept(env, 'looks', {});

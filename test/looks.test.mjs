@@ -6,7 +6,7 @@ import { prepare } from '../src/admin/db.js';
 import { artFile, coloursOrder, fitIn } from '../src/merch/designs.js';
 import { burstAfter, burstWait, coloursFor, familyOf, frontPictures, isDark, looksSeen, looksTick } from '../src/merch/looks.js';
 import { keep, kept } from '../src/merch/store.js';
-import { fitKind, lookRank, placesOf, sectionOf, settle } from '../src/merch/wares.js';
+import { fitKind, isWrap, lookRank, placesOf, sectionOf, settle } from '../src/merch/wares.js';
 import { fakeD1 } from './d1.mjs';
 import { fakeKV } from './kv.mjs';
 
@@ -33,8 +33,10 @@ test('the places of a product’s prints are one technique’s, by the partner�
   assert.equal(placesOf(F('embroidery_apparel_front', 'embroidery_apparel_back'), ['EMBROIDERY', 'DTFILM']), null);
   assert.equal(placesOf(F('label_outside_dtf', 'mockup'), ['EMBROIDERY', 'DTFILM']), null);
   // a large print on the chest of clothes, a small one on a cap, a sleeve and the left of the chest, the middle elsewhere
-  assert.deepEqual([fitKind('tricouri', { front: 'front' }, 'front'), fitKind('tricouri', { front: 'chest_left_dtf' }, 'front'), fitKind('sepci', { front: 'front_dtf_hat' }, 'front'), fitKind('tricouri', { sl: 'sleeve_left' }, 'sl'), fitKind('cani', { front: 'default' }, 'front'), fitKind('genti', { back: 'back' }, 'back')],
+  assert.deepEqual([fitKind('tricouri', { front: 'front' }, 'front'), fitKind('tricouri', { front: 'chest_left_dtf' }, 'front'), fitKind('sepci', { front: 'front_dtf_hat' }, 'front'), fitKind('tricouri', { sl: 'sleeve_left' }, 'sl'), fitKind('papetarie', { front: 'default' }, 'front'), fitKind('genti', { back: 'back' }, 'back')],
     ['chest', 'small', 'small', 'small', 'flat', 'flat']);
+  // a round thing takes the design on the part of its area seen from the front; a coaster is flat
+  assert.deepEqual([fitKind('cani', { front: 'default' }, 'front', 'Stainless Steel Water Bottle'), fitKind('cani', { front: 'default' }, 'front', 'Cork-Back Coaster'), fitKind('casa', { front: 'default' }, 'front', 'Pet Bowl'), isWrap('casa', 'Throw Blanket')], ['wrap', 'flat', 'wrap', false]);
 });
 
 test('a colour is known by its code: its family, and whether the product is a dark one', () => {
@@ -71,6 +73,8 @@ test('a design is placed in a print area by the kind of print', () => {
   assert.deepEqual(fitIn('chest', [1800, 1200], [3003, 3793]), { area_width: 1800, area_height: 1200, width: 760, height: 960, top: 60, left: 520 });
   assert.deepEqual(fitIn('small', [600, 525], [3258, 3137]), { area_width: 600, area_height: 525, width: 502, height: 483, top: 21, left: 49 });
   assert.deepEqual(fitIn('flat', [2700, 1050], [3752, 2135]), { area_width: 2700, area_height: 1050, width: 1476, height: 840, top: 105, left: 612 });
+  // round a bottle whose area is 2557 x 1582 dots the design keeps to the front: a little over a third of the way round
+  assert.deepEqual(fitIn('wrap', [2557, 1582], [3258, 3137]), { area_width: 2557, area_height: 1582, width: 921, height: 886, top: 348, left: 818 });
   assert.deepEqual([artFile('varsity', true), artFile('varsity', false), artFile('lost', true), artFile('lost', false)], ['varsity-d-1.png', 'varsity-l-1.png', 'lost-1.png', 'lost-1.png']);
 });
 
@@ -287,4 +291,26 @@ test('two requests, then a minute’s rest, as the partner counts; the same refu
   // the partner here does not know it, is another matter)
   const { results } = await env.DB.prepare(`SELECT pf, design, state, tries FROM looks WHERE error IS NOT NULL ORDER BY rank`).all();
   assert.deepEqual(results.map((r) => [r.pf, r.design, r.state, r.tries]), [[71, 'varsity', 'todo', 1], [19, 'varsity', 'todo', 1], [268, 'varsity', 'todo', 1], [71, 'stamps', 'todo', 0]]);
+});
+
+test('a product that refuses kinds and views is asked again its plain way, and from then on only so', async () => {
+  const env = await newEnv();
+  const refuse = (u, init) => (JSON.parse(init.body).option_groups ? new Response(JSON.stringify({ code: 400, result: 'Bad', error: { message: 'No variants to generate. Option filters may exclude all variants or variants are not available.' } }), { status: 400 }) : null);
+  const seen = partner({ '/mockup-generator/create-task/19': refuse });
+  await env.DB.prepare(`UPDATE wares SET sold = 0 WHERE pf <> 19`).run().catch(() => null);
+  await settle(env); await env.DB.prepare(`UPDATE wares SET sold = 0 WHERE pf <> 19`).run();
+  await keep(env, 'looks', { on: true, origin: 'https://tcustom.shop' });
+  await looksTick(env, QUICK);
+  const calls = () => seen.calls.filter((c) => /create-task/.test(c)).length;
+  // the mug's first look took two requests (refused, then taken); its second look one
+  assert.equal(Number(await env.DB.prepare(`SELECT single FROM wares WHERE pf = 19`).first('single')), 1);
+  assert.deepEqual([calls(), seen.asked.length, seen.asked.map((a) => a.option_groups)], [3, 2, [undefined, undefined]]);
+  // every request sent is counted against what the partner takes before its rest
+  assert.equal((await kept(env, 'looks', null)).burst.n >= 1, true);
+  // a round thing's look says it was made with the fit for round things; one made without it is made again
+  assert.equal((await look(env, 19, 'varsity')).data.w, 1);
+  await env.DB.prepare(`UPDATE looks SET state = 'ready', data = '{"m":2,"colours":[],"parts":[],"pics":{}}' WHERE pf = 19 AND design = 'motto'`).run();
+  await looksTick(env, QUICK);
+  const again = await look(env, 19, 'motto');
+  assert.deepEqual([again.state, again.data.w, Object.keys(again.data.pics)], ['ready', 1, ['white']]);
 });
