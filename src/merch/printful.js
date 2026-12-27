@@ -84,8 +84,9 @@ export function printSummary(answer, variantIds) {
     // the kinds of mock-up Printful can make of the product (flat, worn, ...) and its views (front, back, ...)
     kinds: (answer.option_groups || []).map((x) => clean(x, 40)).slice(0, 40), views: (answer.options || []).map((x) => clean(x, 40)).slice(0, 40) };
 }
-export async function printFiles(env, id, variantIds) {
-  const got = await printful(env, `/mockup-generator/printfiles/${Number(id)}`);
+// ("technique" asks for the print areas of one technique where the product has several; the product's own when empty)
+export async function printFiles(env, id, variantIds, technique = '') {
+  const got = await printful(env, `/mockup-generator/printfiles/${Number(id)}${/^[A-Z-]{2,20}$/.test(technique) ? `?technique=${technique}` : ''}`);
   return got.ok ? { ok: true, print: printSummary(got.result, variantIds), error: '' } : { ok: false, print: null, error: got.error };
 }
 // the store this key belongs to: { ok, name, error }

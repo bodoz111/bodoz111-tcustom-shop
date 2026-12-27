@@ -10,7 +10,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "tcustom-shop-db" }],
   "kv_namespaces": [{ "binding": "FILES" }],
   // every six hours: what the production partner is out of, and the delivery costs
-  "triggers": { "crons": ["23 */6 * * *"] },
+  "triggers": { "crons": ["23 */6 * * *", "* * * * *"] },
   // Not secrets. Keys and tokens are never written here: they are Secrets in Cloudflare (see README.md).
   "vars": {
     "ADMIN_EMAIL": "zaharescub@gmail.com",

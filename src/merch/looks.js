@@ -1,0 +1,245 @@
+// A "look" is one product the shop sells with one design on it. Each look is shown in the colour the design goes
+// best on and in two more, and its pictures are the partner's own mock-ups of exactly that: the master of the design
+// placed in the product's print areas (the front, and where a buyer may add prints the back and the sleeves too).
+//
+// The partner makes few mock-ups a minute, so the looks are made in the background, a few a minute, by the timed job:
+// the first products with every design, then every other product with one design, then the rest. One request carries
+// all the places and all the colours that take the same version of the art (light products, dark products).
+import { clean, now } from '../admin/util.js';
+import { artFile, artSize, coloursOrder, fitIn } from './designs.js';
+import { asking, pick } from './make.js';
+import { printful } from './printful.js';
+import { areaOf } from './range.js';
+import { catalogOne, keep, kept } from './store.js';
+import { EXTRAS, MAIN, WORN, fitKind, settle, wareRead } from './wares.js';
+import { colourSlug } from './words.js';
+
+const COLOURS = 3;            // colours a look is shown and sold in
+const FRONT_PICTURES = 2;     // pictures kept of the front, for one colour: the product alone, then one more
+const TRIES = 3;              // times a look is asked for before it is given up
+const AGAIN = 10 * 60000;     // a look that failed waits this long for its next turn
+const SLOW = 15 * 60000;      // a mock-up not ready after this long is asked for again
+const GAP = 30000;            // between two requests
+const WINDOW = 61000;         // and never three requests in this long: the partner allows a new store two a minute, and
+                              // locks it out for a minute when it asks for more
+const STREAK = 3;             // the same refusal this many times in a row is not about one look: the making rests
+const REST = 30 * 60000;
+const FRESH = 12000;          // a mock-up is not looked for sooner than this after it was asked for (the partner says ten seconds)
+const LETTER = { front: 'f', back: 'b', sl: 'l', sr: 'r' };
+
+// ---- colours
+const rgbOf = (cc) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(cc || '').trim()); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null; };
+const light = ([r, g, b]) => { const f = (c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const DARK = /black|navy|charcoal|anthracite|dark|midnight|forest|maroon|burgundy|royal|brown|army|military|olive|purple/i;
+// whether a product of this colour is a dark one: its prints are then the versions drawn for dark products
+export function isDark(cc, name = '') { const rgb = rgbOf(cc); return rgb ? light(rgb) < 0.3 : DARK.test(name); }
+function hsl([r, g, b]) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 510, d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (l > 0.5 ? 510 - max - min : max + min), h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+// The family of a colour, by its code (by its name where it has none): white, cream, grey, dgrey (a dark grey), black,
+// navy, or the name of its hue
+export function familyOf(cc, name = '') {
+  const rgb = rgbOf(cc), n = String(name).toLowerCase();
+  if (!rgb) return /white/.test(n) ? 'white' : /navy/.test(n) ? 'navy' : /black/.test(n) ? 'black' : /gr[ae]y|heather|ash/.test(n) ? 'grey' : /natural|cream|ecru|bone|ivory|oat|sand/.test(n) ? 'cream' : n || 'one';
+  const [h, s, l] = hsl(rgb);
+  if (l >= 0.93 && s <= 0.25) return 'white';
+  if (l < 0.11) return 'black';
+  if (s <= 0.14) return l < 0.42 ? 'dgrey' : l >= 0.9 ? 'white' : 'grey';
+  if (h >= 200 && h <= 255 && l < 0.32) return 'navy';
+  if (h >= 25 && h <= 70 && l >= 0.78) return 'cream';
+  return h < 15 || h >= 345 ? 'red' : h < 40 ? 'orange' : h < 70 ? 'yellow' : h < 170 ? 'green' : h < 200 ? 'teal' : h < 255 ? 'blue' : h < 300 ? 'purple' : 'pink';
+}
+// what each usual family looks like, to take the nearest of several (the plain grey, not the darkest one)
+const LIKE = { white: [255, 255, 255], navy: [31, 42, 68], grey: [169, 169, 173], black: [17, 17, 17], cream: [239, 230, 208], dgrey: [69, 69, 69] };
+const far = (a, b) => (a && b ? (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 : 0);
+// The colours one design is shown and sold in on one product: the one it goes best on, then two more, each of
+// another family where the product has them: [{ c, cc, v, dark }]. "v" is the variant that stands for the colour in
+// pictures: size M, or a middle size. A product not sold by colour gives one entry.
+export function coloursFor(design, variants, most = COLOURS) {
+  const by = new Map();
+  for (const v of variants || []) { const k = v.c || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(v); }
+  const all = [...by.entries()].map(([c, list]) => { const mid = list.find((v) => v.s === 'M') || list[Math.floor((list.length - 1) / 2)]; return { c, cc: list[0].cc || '', v: mid.id, dark: isDark(list[0].cc, c), fam: familyOf(list[0].cc, c) }; });
+  const out = [], take = (x) => { if (x && out.length < most && !out.includes(x)) out.push(x); };
+  for (const fam of coloursOrder(design)) { const of = all.filter((x) => x.fam === fam); if (of.length) take(of.sort((a, b) => far(rgbOf(a.cc), LIKE[fam]) - far(rgbOf(b.cc), LIKE[fam]))[0]); }
+  for (const x of all) if (!out.some((o) => o.fam === x.fam)) take(x);
+  for (const x of all) take(x);
+  return out.map(({ fam, ...rest }) => rest);
+}
+
+// ---- what is asked of the partner
+// The requests one look takes: its colours grouped by the version of the art they take and by their print areas.
+// [{ dark, vs: [variant], areas: [[place, [width, height]]] }]; a colour with no print area for the front is left out.
+export function partsOf(ware, print, colours) {
+  const wanted = ['front', ...(EXTRAS.has(ware.section) && !ware.single ? ['back', 'sl', 'sr'] : [])].filter((p) => ware.places[p]), groups = new Map();
+  for (const col of colours) {
+    const areas = wanted.map((p) => [p, areaOf(print, col.v, ware.places[p])]).filter(([, a]) => a);
+    if (!areas.some(([p]) => p === 'front')) continue;
+    const sign = `${col.dark ? 'd' : 'l'}|${areas.map(([p, a]) => `${p}:${a.join('x')}`).join(',')}`;
+    if (!groups.has(sign)) groups.set(sign, { dark: col.dark, vs: [], areas });
+    groups.get(sign).vs.push(col.v);
+  }
+  return [...groups.values()];
+}
+// the files of one request: the design's master for that kind of product, placed in each area
+export const filesOf = (design, ware, part, origin) => part.areas.map(([place, area]) => ({ place, type: ware.places[place], url: `${origin}/assets/merch/${artFile(design, part.dark)}`, position: fitIn(fitKind(ware.section, ware.places, place), area, artSize(design)) }));
+
+const wareOf = async (env, pf) => { const w = await env.DB.prepare(`SELECT pf, section, places, sold, rank, single, read_at FROM wares WHERE pf = ?`).bind(pf).first(); return w ? { ...w, places: w.places ? JSON.parse(w.places) : null } : null; };
+const saveLook = (env, pf, design, state, data, more = {}) => env.DB.prepare(`UPDATE looks SET state = ?, data = ?, at = ?, tries = ?, error = ? WHERE pf = ? AND design = ?`).bind(state, JSON.stringify(data), now(), more.tries ?? 0, more.error ?? null, pf, design).run();
+// a look that could not be asked for or made: its next turn comes later; after a few times it is given up ("soft":
+// the refusal is not about this look, so the turn does not count)
+const failLook = (env, row, data, error, last = false, soft = false) => { const tries = (row.tries || 0) + (soft ? 0 : 1); return saveLook(env, row.pf, row.design, last || tries >= TRIES ? 'failed' : 'todo', { ...data, parts: null }, { tries, error: clean(error, 300) }); };
+
+// Asks the partner for the next request: the one a look half asked for still waits for, else the first request of
+// the look whose turn it is. Returns 'asked', 'none' (nothing waits), 'again' (something was settled: ask once more),
+// { wait: seconds } when the partner says it was asked too often, or { failed: why, n } when it refused the request
+// ("n" times in a row with the same words, counting from "streak").
+async function askNext(env, origin, streak = { error: '', n: 0 }) {
+  const half = await env.DB.prepare(`SELECT pf, design, data, tries FROM looks WHERE state = 'asked' AND data LIKE '%"task":null%' ORDER BY at LIMIT 1`).first();
+  const row = half || await env.DB.prepare(`SELECT l.pf, l.design, l.data, l.tries FROM looks l JOIN wares w ON w.pf = l.pf JOIN bases b ON b.pf = l.pf WHERE l.state = 'todo' AND w.sold = 1 AND b.gone = 0 AND (l.at IS NULL OR l.at < ?) ORDER BY l.rank LIMIT 1`).bind(new Date(Date.now() - AGAIN).toISOString()).first();
+  if (!row) return 'none';
+  const ware = await wareOf(env, row.pf), data = row.data ? JSON.parse(row.data) : {};
+  if (!ware?.places) { await failLook(env, row, data, 'produsul nu are loc de tipar', true); return 'again'; }
+  // the product as the partner has it now: read whole the first time one of its looks is made (what an earlier
+  // reading kept of it may hold the print areas of another technique)
+  let product = ware.read_at ? await catalogOne(env, row.pf) : null;
+  if (!product?.print) { const read = await wareRead(env, ware); if (!read.ok) { await failLook(env, row, data, `produsul nu a putut fi citit: ${read.error}`); return 'again'; } product = read.product; }
+  if (!data.parts) {
+    data.colours = coloursFor(row.design, product.variants);
+    data.parts = partsOf(ware, product.print, data.colours).map((p) => ({ ...p, task: null, since: null, done: false }));
+    data.colours = data.colours.filter((c) => data.parts.some((p) => p.vs.includes(c.v)));
+    data.pics = {};
+    if (!data.parts.length) { await failLook(env, row, data, `fără zonă de tipar pentru „${ware.places.front}” la variantele alese`, true); return 'again'; }
+  }
+  const part = data.parts.find((p) => !p.task && !p.done);
+  if (!part) { await saveLook(env, row.pf, row.design, 'asked', data, { tries: row.tries }); return 'again'; }
+  const files = filesOf(row.design, ware, part, origin), body = { variant_ids: part.vs, format: 'jpg', width: 1000, files: files.map((f) => ({ placement: f.type, image_url: f.url, position: f.position })) };
+  // the plain kind of picture; for the first products one more kind, with somebody wearing or holding the product
+  const ask = asking(product.print, files.map((f) => f.type), WORN.has(ware.section), MAIN.includes(row.pf) ? 1 : 0);
+  let got = await printful(env, `/mockup-generator/create-task/${row.pf}`, { method: 'POST', body: { ...body, ...ask } });
+  // a kind or a view the partner does not take for this product: asked again its plain way
+  if (!got.ok && ask.option_groups && got.status !== 429 && /option/i.test(got.error || '')) got = await printful(env, `/mockup-generator/create-task/${row.pf}`, { method: 'POST', body });
+  if (!got.ok && (got.status === 429 || /too many|rate limit/i.test(got.error || ''))) return { wait: Math.min(180, Math.max(30, Number(/(\d+)\s*sec/i.exec(got.error || '')?.[1]) || 60)) };
+  // the partner prints this product in one place only: its looks are made with the front alone
+  if (!got.ok && part.areas.length > 1 && /maximum number of placements/i.test(got.error || '')) {
+    await env.DB.prepare(`UPDATE wares SET single = 1 WHERE pf = ?`).bind(row.pf).run();
+    await saveLook(env, row.pf, row.design, 'todo', { ...data, parts: null }, { tries: row.tries });
+    await env.DB.prepare(`UPDATE looks SET at = NULL WHERE pf = ? AND design = ?`).bind(row.pf, row.design).run();
+    return 'again';
+  }
+  if (!got.ok || !got.result?.task_key) {
+    const why = clean(got.error || 'răspuns fără cheie de sarcină', 300), n = streak.error === why ? streak.n + 1 : 1;
+    await failLook(env, row, data, why, false, n >= STREAK);
+    return { failed: why, n };
+  }
+  part.task = clean(got.result.task_key, 80); part.since = now();
+  await saveLook(env, row.pf, row.design, 'asked', data, { tries: row.tries });
+  return 'asked';
+}
+
+// Copies the pictures of one finished request into the site's file store, under names of their own, and returns
+// them by colour and place: { <colour>: { f: [address], b: [...] } }; null when the store takes no more files.
+async function copyPictures(env, row, data, ware, part, mockups) {
+  const out = {}, stamp = Date.now().toString(36), strict = WORN.has(ware.section);
+  for (const v of part.vs) {
+    const colour = data.colours.find((c) => c.v === v), slug = colourSlug(colour?.c || '') || 'one';
+    out[slug] = {};
+    for (const [place] of part.areas) {
+      // (the partner's pictures of this place on this colour; all of the colour's, where one place alone was asked
+      // for and the partner calls it otherwise in its answer)
+      const type = ware.places[place], ofColour = mockups.filter((m) => !Array.isArray(m.variant_ids) || m.variant_ids.includes(v)), named = ofColour.filter((m) => m.placement === type);
+      const mine = named.length || part.areas.length > 1 ? named : ofColour, own = mine[0]?.mockup_url;
+      const urls = (place === 'front' ? [own, ...pick(mine, [type], FRONT_PICTURES + 1, strict).filter((u) => u !== own)] : [own]).filter(Boolean).slice(0, place === 'front' ? FRONT_PICTURES : 1), made = [];
+      for (const [n, url] of urls.entries()) {
+        const picture = await fetch(url, { signal: AbortSignal.timeout(20000) }).catch(() => null);
+        if (!picture?.ok) continue;
+        const name = `${row.design}-${slug}-${LETTER[place]}${n + 1}.jpg`;
+        try { await env.FILES.put(`merch/b${row.pf}/${name}`, await picture.arrayBuffer()); } catch (error) { console.log('a picture could not be kept', String(error?.message || error)); return null; }
+        made.push(`/shop/picture/b${row.pf}/${name}?v=${stamp}`);
+      }
+      if (made.length) out[slug][LETTER[place]] = made;
+    }
+  }
+  return out;
+}
+
+// Looks whether the mock-ups asked for are ready, and keeps their pictures. Returns false when the making has to
+// stop (the file store refuses files), with the reason kept in the state.
+async function collect(env, fresh = FRESH) {
+  const { results } = await env.DB.prepare(`SELECT pf, design, data, tries FROM looks WHERE state = 'asked' ORDER BY at LIMIT 4`).all();
+  for (const row of results) {
+    const data = JSON.parse(row.data), ware = await wareOf(env, row.pf);
+    let changed = false, failed = '';
+    for (const part of data.parts || []) {
+      if (!part.task || part.done || Date.now() - Date.parse(part.since) < fresh) continue;
+      const got = await printful(env, `/mockup-generator/task?task_key=${encodeURIComponent(part.task)}`);
+      if (!got.ok) { if (got.status === 429) return true; part.fails = (part.fails || 0) + 1; changed = true; if (part.fails >= TRIES) failed = got.error; continue; }
+      const status = got.result?.status;
+      if (status === 'pending') { if (Date.now() - Date.parse(part.since) > SLOW) { part.task = null; part.fails = (part.fails || 0) + 1; changed = true; if (part.fails >= TRIES) failed = 'macheta nu a fost gata după trei încercări'; } continue; }
+      if (status !== 'completed') { failed = clean(got.result?.error || status || 'macheta nu a fost făcută', 200); break; }
+      const pics = await copyPictures(env, row, data, ware, part, got.result.mockups || []);
+      if (!pics) { await keep(env, 'looks', { ...(await kept(env, 'looks', {})), on: false, error: 'Cloudflare nu a primit o poză în depozitul de fișiere. Pozele făcute până acum rămân.' }); return false; }
+      // a colour whose front did not come is asked for again
+      const whole = part.vs.every((v) => { const c = data.colours.find((x) => x.v === v); return pics[colourSlug(c?.c || '') || 'one']?.f?.length; });
+      for (const [slug, by] of Object.entries(pics)) data.pics[slug] = { ...(data.pics[slug] || {}), ...by };
+      changed = true;
+      if (whole) part.done = true; else { part.fails = (part.fails || 0) + 1; if (part.fails >= TRIES) failed = `partenerul nu a dat poza din față (a dat: ${[...new Set((got.result.mockups || []).map((m) => clean(m.placement, 30)))].join(', ') || 'nimic'})`; }
+    }
+    if (failed) await failLook(env, row, data, failed);
+    else if ((data.parts || []).length && data.parts.every((p) => p.done)) await saveLook(env, row.pf, row.design, 'ready', data);
+    else if (changed) await env.DB.prepare(`UPDATE looks SET data = ? WHERE pf = ? AND design = ?`).bind(JSON.stringify(data), row.pf, row.design).run();
+  }
+  return true;
+}
+
+// how long to wait before the next request, given when the last ones were sent
+export const paceOf = (asks, at, gap = GAP, window = WINDOW) => Math.max(0, (asks.at(-2) || 0) + window - at, (asks.at(-1) || 0) + gap - at);
+
+// One minute of the making: what was asked is collected, then up to two new requests are sent, half a minute apart.
+// State kept under "looks": { on, origin, busy, pause, error, asks, streak }. "origin" is where the partner fetches
+// the masters from; "asks" when the last two requests were sent.
+export async function looksTick(env, { gap = GAP, window = WINDOW, fresh = FRESH } = {}) {
+  const state = await kept(env, 'looks', null), t = Date.now();
+  if (!state?.on || !state.origin || !env.FILES || (state.busy && t < state.busy) || (state.pause && t < state.pause)) return;
+  await keep(env, 'looks', { ...state, busy: t + 58000 });
+  let pause = 0, error = state.error || '', asks = Array.isArray(state.asks) ? state.asks.slice(-2) : [], streak = state.streak || { error: '', n: 0 };
+  try {
+    await settle(env);
+    for (let turn = 0, asked = 0; turn < 6 && asked < 2; turn++) {
+      if (!(await collect(env, fresh))) return;
+      // never more often than the partner allows; what does not fit in this minute waits for the next
+      const rest = paceOf(asks, Date.now(), gap, window);
+      if (rest > 0) { if (Date.now() - t + rest > 50000) break; await new Promise((done) => setTimeout(done, rest)); if (!(await collect(env, fresh))) return; }
+      const did = await askNext(env, state.origin, streak);
+      if (did === 'none') break;
+      if (did?.wait) { pause = Date.now() + did.wait * 1000; break; }
+      if (did?.failed) {
+        asks = [...asks, Date.now()].slice(-2); streak = { error: did.failed, n: did.n };
+        if (did.n >= STREAK) { pause = Date.now() + REST; error = `Furnizorul a refuzat de ${STREAK} ori la rând: ${did.failed} Mai încerc peste o jumătate de oră.`; break; }
+      }
+      if (did === 'asked') { asked += 1; error = ''; asks = [...asks, Date.now()].slice(-2); streak = { error: '', n: 0 }; }
+    }
+  } catch (problem) { error = clean(String(problem?.message || problem), 300); console.log('the looks could not be made', error); } finally {
+    const last = await kept(env, 'looks', {});
+    if (last.on || !last.error) await keep(env, 'looks', { ...last, busy: 0, pause, error, asks, streak });
+    else await keep(env, 'looks', { ...last, busy: 0, asks, streak });
+  }
+}
+
+// What the admin shows of the making: the state, how many looks are in each state, the last ones that failed and
+// the last ones made
+export async function looksSeen(env) {
+  const state = await kept(env, 'looks', null);
+  const { results: counts } = await env.DB.prepare(`SELECT l.state, COUNT(*) AS n FROM looks l JOIN wares w ON w.pf = l.pf JOIN bases b ON b.pf = l.pf WHERE w.sold = 1 AND b.gone = 0 GROUP BY l.state`).all();
+  const { results: failed } = await env.DB.prepare(`SELECT l.pf, l.design, l.state, l.tries, l.error, l.at, b.title FROM looks l JOIN bases b ON b.pf = l.pf WHERE l.error IS NOT NULL ORDER BY l.at DESC LIMIT 12`).all();
+  const { results: made } = await env.DB.prepare(`SELECT l.pf, l.design, l.at, l.data, b.title FROM looks l JOIN bases b ON b.pf = l.pf WHERE l.state = 'ready' ORDER BY l.at DESC LIMIT 24`).all();
+  const { results: sections } = await env.DB.prepare(`SELECT w.section, COUNT(*) AS n FROM wares w JOIN bases b ON b.pf = w.pf WHERE w.sold = 1 AND b.gone = 0 GROUP BY w.section`).all();
+  return { state, counts: Object.fromEntries(counts.map((c) => [c.state, Number(c.n)])), failed, made, sections };
+}
+// the looks of one product, for the admin: every design, with its pictures
+export async function looksOf(env, pf) {
+  const { results } = await env.DB.prepare(`SELECT pf, design, state, tries, error, at, data FROM looks WHERE pf = ? ORDER BY rank`).bind(Number(pf) || 0).all();
+  return results;
+}

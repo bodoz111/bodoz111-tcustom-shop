@@ -75,12 +75,27 @@ Secrete (numai în Cloudflare → proiect → Settings → Variables and Secrets
 
 ## Gama
 
-Un produs al magazinului este un design pus pe un produs simplu din catalogul partenerului de producție. Până când
-datele de tipar ale unui produs simplu sunt citite de la partener și fișierele lui de tipar sunt desenate la acele
-măsuri, intrarea lui din `range.js` nu are `art`: adminul îl citește, Magazin → Tipar arată unde și cât de mare se
-tipărește, dar nu se face și nu se vinde nimic din el. Un fișier de tipar trimis o dată nu se reface sub același nume.
+Magazinul vinde **tot ce face partenerul de producție în Europa și primește un design într-o zonă de tipar**, cu
+oricare dintre cele 19 designuri pe el. Produsele brodate și cele croite din material tipărit integral vin mai târziu.
+
+- `catalog.js`: citește catalogul întreg al partenerului (Magazin → Catalog): ce se face în Europa, la ce preț, cu ce
+  locuri de tipar.
+- `wares.js`: ce intră în magazin și în ce raion; locurile de tipar ale fiecărui produs (față, spate, mâneci), într-o
+  singură tehnică. Rămân pe dinafară, până hotărăște proprietarul altfel: paharele de vin și de bere, cărțile de vizită,
+  posterele măsurate în inci acolo unde există aceleași în centimetri.
+- `designs.js`: fișierele de tipar. Un singur fișier-mamă pe design, în variantă pentru produse deschise și pentru
+  produse închise (`assets/merch/<design>-l-1.png`, `-d-1.png`); site-ul îl așază în fiecare zonă de tipar și îi spune
+  partenerului unde. **Un fișier trimis o dată nu se reface sub același nume**: arta nouă primește alt număr (`ART`).
+  Cât școala nu a dat stema în format vectorial, stema din fișiere e cea mică de pe site-ul ei: bună pentru poze, nu
+  pentru tipar.
+- `looks.js`: fiecare produs cu fiecare design („look”), în culoarea pe care designul arată cel mai bine și în încă
+  două. Pozele sunt machetele partenerului pentru exact acel tipar. Partenerul face puține pe minut, așa că se fac în
+  fundal, de către sarcina de la fiecare minut (`wrangler.jsonc`, `triggers`), pornită și oprită din Magazin → Poze.
+
+Intrările vechi din `range.js` (33 de produse alese de mână) nu mai sunt gama; modulele care le folosesc (`make.js`,
+paginile din `shop.js`) trec pe modelul de mai sus.
 
 ## Ce urmează
 
-Paginile legale, gama cu cele 19 designuri și fișierele de tipar, cauzele și raportul lor, testele magazinului,
-comanda de probă cap-coadă.
+Paginile magazinului pe modelul nou (liste cu filtre, pagina de produs cu alegerea designului pe fiecare loc, coșul
+și comanda către partener), paginile legale, cauzele și raportul lor, comanda de probă cap-coadă.

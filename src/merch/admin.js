@@ -7,6 +7,8 @@ import { clean, esc, money, showDay, when } from '../admin/util.js';
 import { approvalDocument, approvalPage } from './approval.js';
 import { CARRY_STEP, CARRY_WAIT, carryKept, carryOn, carryStart } from './carry.js';
 import { catalogRows, catalogSeen, listCatalog, readCatalog } from './catalog.js';
+import { looksOf, looksSeen } from './looks.js';
+import { DEPTS, settle } from './wares.js';
 import { aboutParts, makeProducts, picturesStep } from './make.js';
 import { leadWith, unplain, unsorted } from './lead.js';
 import { fulfil, letterOf, letterTrial, orderOf, seriesOf } from './orders.js';
@@ -15,18 +17,18 @@ import { LATER, describe, markOf, moreMark, needsMore, translate } from './descr
 import { linkNotices, noticesState, relinkNotices, shipLetterOf, shipLetterTrial } from './notice.js';
 import { catalogProduct, printFiles, printfulReady, sizeGuide, storeName } from './printful.js';
 import { P, fileAddress, typeOf } from './personal.js';
-import { RANGE, RULE, SECTIONS, TIMES, VAT, areaOf, choose, darkOn, itemByKey, retail, retailLei, timesOf } from './range.js';
+import { DESIGNS, RANGE, RULE, SECTIONS, TIMES, VAT, areaOf, choose, darkOn, itemByKey, retail, retailLei, timesOf } from './range.js';
 import { keepStock, outNow, stockAll } from './stock.js';
 import { catalogKept, catalogOne, deliversTo, keep, keepAbout, keepCatalog, kept } from './store.js';
 import { CODE_FLOOR, codeSaid, codeSave, codeState, codeSwitch, codesKept } from './codes.js';
 import { UNION_CAP, UNION_NEAR, unionSaid, unionSales } from './union.js';
-import { COUNTRIES, PATH, colourName, price, sizeName } from './words.js';
+import { COUNTRIES, PATH, colourName, colourSlug, price, sizeName } from './words.js';
 
 const AT_ONCE = 1;                  // catalogue products read from Printful in one go: their answers are large
 // The products made before the range last changed: their print files are others now (another logo), or the range no
 // longer has them. Their pictures show what is no longer sold until the products are made again from the range.
 const outdated = (rows) => rows.filter((p) => { const entry = itemByKey(p.key); return !entry || (Boolean(p.art) && p.art !== JSON.stringify(entry.art)); });
-const TABS = [['comenzi', '/admin/merch', 'Comenzi'], ['produse', '/admin/merch/produse', 'Produse'], ['gama', '/admin/merch/gama', 'Gamă'], ['catalog', '/admin/merch/catalog', 'Catalog'], ['setari', '/admin/merch/setari', 'Setări']];
+const TABS = [['comenzi', '/admin/merch', 'Comenzi'], ['produse', '/admin/merch/produse', 'Produse'], ['gama', '/admin/merch/gama', 'Gamă'], ['catalog', '/admin/merch/catalog', 'Catalog'], ['poze', '/admin/merch/poze', 'Poze'], ['setari', '/admin/merch/setari', 'Setări']];
 const tabs = (at) => `<nav class="tabs kinds" aria-label="Magazinul">${TABS.map(([key, to, label]) => `<a href="${to}"${key === at ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 const frame = (at, title, lead, body) => `<div class="top"><h1>${title}</h1></div>
 <div class="bar2 left">
@@ -372,7 +374,7 @@ async function saveProducts(env, form, origin) {
 // The partner's whole catalogue: how far its reading is, and what the partner makes in Europe, counted by its own
 // categories; the products of a category are shown when it is opened (?c=<category>)
 async function catalogPage(env, params) {
-  const { state, total, cats, groups, types } = await catalogSeen(env), said = params.get('spus') || '', n = (x) => Number(x) || 0;
+  const { state, total, cats, groups } = await catalogSeen(env), said = params.get('spus') || '', n = (x) => Number(x) || 0;
   const byId = new Map(cats.map((c) => [c.id, c]));
   const pathOf = (id) => { const out = []; for (let c = byId.get(id), k = 0; c && k < 6; c = byId.get(c.parent), k++) out.unshift(c.title); return out.join(' › ') || 'Fără categorie'; };
   const KIND = { print: 'cu zonă de tipar', sewn: 'brodat', cut: 'croit din material tipărit', other: 'altfel' }, KINDS = { print: 'cu zonă de tipar', sewn: 'brodate', cut: 'croite din material tipărit', other: 'altfel' };
@@ -389,8 +391,32 @@ ${n(total.read) ? `<dl class="nums"><div><dt>Făcute în Europa</dt><dd>${n(tota
 ${rows ? panel(esc(pathOf(Number(open))), `<p class="acts"><a class="btn ghost" href="/admin/merch/catalog">Toate categoriile</a></p>
 <ul class="rows">${rows.map((r) => { const d = r.data ? JSON.parse(r.data) : {}; return `<li><span class="main"><span class="nr">${esc(r.title)} <span class="chip">${KIND[r.kind] || esc(r.kind)}</span></span><span class="sum">${r.low != null ? `de la ${price(r.low, 'ro', 'EUR')}` : ''}</span><span class="sub wide">produsul ${r.pf}; ${esc(r.type || 'fără tip')}; ${esc((r.techniques || 'fără tehnică').replace(/,/g, ', '))}; ${n(r.europe)} variante; locuri de tipar: ${esc((d.files || []).map((f) => f[0]).join(', ') || 'niciunul')}</span></span></li>`; }).join('\n')}</ul>`, { no: 2, aside: `${rows.length} produse` })
     : list.length ? `${panel('Produsele făcute în Europa, pe categoriile furnizorului', `<ul class="rows">${list.map((c) => `<li><a class="main" href="/admin/merch/catalog?c=${c.id}"><span class="nr">${esc(c.title)}</span><span class="sum">${c.n}</span><span class="sub wide">${Object.keys(KINDS).filter((k) => c.kinds[k]).map((k) => `${c.kinds[k]} ${KINDS[k]}`).join('; ')}</span></a></li>`).join('\n')}</ul>`, { no: 2, aside: list.length === 1 ? 'o categorie' : `${list.length} categorii` })}
-${types.length ? panel('Cele cu zonă de tipar, pe tipurile furnizorului', `<p class="chips">${types.map((t) => `<span class="chip">${esc(t.type || 'fără tip')} ${n(t.n)}</span>`).join(' ')}</p>`, { no: 3, aside: types.length === 1 ? 'un tip' : `${types.length} tipuri` }) : ''}` : ''}`;
+` : ''}`;
   return { title: 'Magazin: catalogul furnizorului', body: frame('catalog', 'Catalogul furnizorului', 'Tot ce face furnizorul în Europa. De aici se alege gama magazinului.', body), ...(reading ? { refresh: '/admin/merch/catalog?continua=da', wait: 1 } : {}) };
+}
+
+// The pictures of the looks (looks.js): the making's switch and state, what was made last, what did not work; with
+// ?p=<product> every look of one product, with all its pictures
+async function looksPage(env, params) {
+  await settle(env);
+  const { state, counts, failed, made, sections } = await looksSeen(env), said = params.get('spus') || '', n = (x) => Number(x) || 0;
+  const total = Object.values(counts).reduce((a, b) => a + b, 0), wares = sections.reduce((a, s) => a + n(s.n), 0), nameOf = (d) => (DESIGNS.find((x) => x[0] === d) || [])[2] || d;
+  const dept = (key) => (DEPTS.find((d) => d[0] === key) || [])[1] || key || 'fără raion';
+  const first = (data) => { const pics = data?.pics || {}, c = (data?.colours || []).map((x) => pics[colourSlug(x.c) || 'one']?.f?.[0]).find(Boolean); return c || Object.values(pics).map((p) => p.f?.[0]).find(Boolean) || ''; };
+  const open = params.get('p'), mine = open && /^\d+$/.test(open) ? await looksOf(env, open) : null;
+  const paused = state?.pause && Date.now() < state.pause;
+  const body = `${told({ pornit: 'Am pornit facerea pozelor. Merge singură, în fundal, și cu pagina închisă.', oprit: 'Am oprit facerea pozelor. Cele făcute rămân.', iar: 'Cele la care renunțasem intră din nou la rând.' }[said])}${told(state?.error, true)}
+${panel('Facerea pozelor', `<p>${state?.on ? `Pornită${paused ? ', în pauză un minut: furnizorul a spus că i-am cerut prea des' : ''}. Furnizorul face cel mult câteva machete pe minut, așa că magazinul se umple treptat: întâi produsele principale cu toate designurile, apoi fiecare produs cu un design, apoi restul.` : 'Oprită.'}</p>
+<form method="post" action="/admin/merch/poze" class="acts">${state?.on ? '<button class="btn ghost" name="fa" value="opreste">Oprește facerea pozelor</button>' : `<button class="btn lime" name="fa" value="porneste"${printfulReady(env) && total ? '' : ' disabled'}>Pornește facerea pozelor</button>`}${n(counts.failed) ? ' <button class="btn ghost" name="fa" value="iar">Încearcă din nou cele la care am renunțat</button>' : ''}</form>
+${total ? '' : '<p class="note">Nu e nimic de făcut încă: citește întâi catalogul furnizorului, din pagina Catalog.</p>'}
+<dl class="nums"><div><dt>Gata</dt><dd>${n(counts.ready)}</dd></div><div><dt>Cerute, în lucru la furnizor</dt><dd>${n(counts.asked)}</dd></div><div><dt>La rând</dt><dd>${n(counts.todo)}</dd></div><div><dt>La care am renunțat</dt><dd>${n(counts.failed)}</dd></div><div><dt>Produse în vânzare</dt><dd>${wares}</dd></div><div><dt>Designuri</dt><dd>${DESIGNS.length}</dd></div></dl>
+<p class="note">${sections.sort((a, b) => DEPTS.findIndex((d) => d[0] === a.section) - DEPTS.findIndex((d) => d[0] === b.section)).map((s) => `${esc(dept(s.section))}: ${n(s.n)}`).join(' · ')}</p>`, { no: 1, aside: total ? `${n(counts.ready)} din ${total}` : '' })}
+${mine ? panel(`Produsul ${esc(open)}`, `<p class="acts"><a class="btn ghost" href="/admin/merch/poze">Înapoi la toate</a></p>
+${mine.map((l) => { const data = l.data ? JSON.parse(l.data) : {}; return `<h3>${esc(nameOf(l.design))} <span class="chip">${{ ready: 'gata', asked: 'cerut', todo: 'la rând', failed: 'renunțat' }[l.state] || esc(l.state)}</span></h3>${l.error ? `<p class="note">${esc(l.error)}</p>` : ''}
+<div class="shots">${(data.colours || []).flatMap((c) => Object.entries(data.pics?.[colourSlug(c.c) || 'one'] || {}).flatMap(([place, urls]) => urls.map((u) => `<figure><img src="${esc(u)}" alt="" loading="lazy" width="200" height="200"><figcaption>${esc(c.c || 'o singură culoare')} · ${{ f: 'față', b: 'spate', l: 'mâneca stângă', r: 'mâneca dreaptă' }[place] || place}</figcaption></figure>`))).join('')}</div>`; }).join('\n')}`, { no: 2, aside: `${mine.length} designuri` })
+    : `${made.length ? panel('Ultimele făcute', `<div class="shots">${made.map((l) => { const data = JSON.parse(l.data || '{}'), src = first(data); return `<figure><a href="/admin/merch/poze?p=${l.pf}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" width="200" height="200">` : ''}</a><figcaption>${esc(l.title.split('|')[0].trim())} · ${esc(nameOf(l.design))}</figcaption></figure>`; }).join('')}</div>`, { no: 2, aside: 'apasă pe o poză pentru toate pozele produsului' }) : ''}
+${failed.length ? panel('Ce nu a mers', `<ul class="rows">${failed.map((l) => `<li><a class="main" href="/admin/merch/poze?p=${l.pf}"><span class="nr">${esc(l.title.split('|')[0].trim())} · ${esc(nameOf(l.design))}</span><span class="sum">${l.state === 'failed' ? 'renunțat' : `încercarea ${n(l.tries)}`}</span><span class="sub wide">${esc(l.error)}</span></a></li>`).join('\n')}</ul>`, { no: 3 }) : ''}`}`;
+  return { title: 'Magazin: pozele', body: frame('poze', 'Pozele produselor', 'Fiecare produs, cu fiecare design pe el, în pozele făcute de furnizor.', body), ...(state?.on && !mine ? { refresh: '/admin/merch/poze', wait: 45 } : {}) };
 }
 
 // The merch area: { title, body, refresh } for a page, { go } after something was done, null for an address it has not
@@ -435,6 +461,17 @@ export async function merchAdmin(request, env, url, path) {
     if (post) { if (form.get('fa') !== 'citeste') return null; const got = await listCatalog(env); if (!got.ok) await keep(env, 'catalog', { ...(await kept(env, 'catalog', {})), on: false, error: got.error }); return { go: got.ok ? '/admin/merch/catalog?continua=da' : '/admin/merch/catalog?spus=eroare' }; }
     if (url.searchParams.get('continua') === 'da' && (await kept(env, 'catalog', null))?.on) { const { left } = await readCatalog(env); if (!left) return { go: '/admin/merch/catalog?spus=citit' }; }
     return catalogPage(env, url.searchParams);
+  }
+  // the pictures of every product with every design: made in the background by the timed job, switched on and off here
+  if (path === '/admin/merch/poze') {
+    if (post) {
+      const fa = form.get('fa'), state = (await kept(env, 'looks', null)) || {};
+      if (fa === 'porneste') { await settle(env); await keep(env, 'looks', { ...state, on: true, origin: url.origin, busy: 0, pause: 0, error: '' }); return { go: '/admin/merch/poze?spus=pornit' }; }
+      if (fa === 'opreste') { await keep(env, 'looks', { ...state, on: false }); return { go: '/admin/merch/poze?spus=oprit' }; }
+      if (fa === 'iar') { await env.DB.prepare(`UPDATE looks SET state = 'todo', tries = 0, error = NULL, at = NULL WHERE state = 'failed'`).run(); return { go: '/admin/merch/poze?spus=iar' }; }
+      return null;
+    }
+    return looksPage(env, url.searchParams);
   }
   if (path === '/admin/merch/tipar') return post ? null : printPage(env, url.searchParams.get('toate') === 'da');
   if (path === '/admin/merch/aprobare') return post ? null : approvalPage(env);

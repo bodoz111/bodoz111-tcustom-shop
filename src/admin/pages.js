@@ -244,6 +244,12 @@ textarea{display:block;width:100%;margin-top:6px;padding:12px 14px;font:inherit;
 .rows .nr{font-weight:700}.rows .who{font-weight:400}.rows .sum{font-weight:700;text-align:right;white-space:nowrap}.rows .sub{color:var(--graphite);font-size:14px}.rows .sub+.sub{text-align:right}
 .rows .sub.wide{grid-column:1/-1;text-align:left;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;margin-top:12px}
+.shots figure{margin:0}
+.shots a{display:block}
+.shots img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:var(--r-sm);background:#fff;border:1px solid var(--mist)}
+.shots figcaption{margin-top:4px;font-size:12px;line-height:1.3;color:var(--graphite)}
+.panel h3{margin:18px 0 0;font-size:16px}
 .chips .chip{margin-top:0;white-space:normal}
 .rows .act{margin:0 0 12px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}

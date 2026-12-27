@@ -34,14 +34,15 @@ const CLOTHES = new Set(['tricouri', 'hanorace', 'jachete', 'copii']);
 // What is asked of Printful for a product whose prints sit on "places": its plain kind first, then up to three of
 // the kinds with people or a setting; and the views of the sides that carry a print. Nothing when the site does not
 // know the product's kinds: Printful then makes its first one, as before.
-export function asking(print, places, strict = true) {
+// "more" is how many kinds are asked for besides the plain one.
+export function asking(print, places, strict = true, more = 3) {
   const kinds = print?.kinds || [], views = print?.views || [];
   if (!kinds.length) return {};
   // the plain kind: Printful's "Default" or "Flat" (it lists its kinds by the alphabet, not by which comes first)
   const plain = kinds.find((k) => /^default$/i.test(k)) || kinds.find((k) => /^flat$/i.test(k)) || kinds.find((k) => weight(k) === 1) || kinds[0];
   // the best of the others, one of each sort before a second of any ("Men's" before "Men's 2")
   const rest = kinds.filter((k) => k !== plain).map((k, n) => [k, weight(k), n, k.replace(/\s*\d+$/, '')]).filter(([, w]) => w >= 2).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
-  const best = [...rest.filter((x, n) => rest.findIndex((y) => y[3] === x[3]) === n), ...rest.filter((x, n) => rest.findIndex((y) => y[3] === x[3]) !== n)].slice(0, 3).map(([k]) => k);
+  const best = [...rest.filter((x, n) => rest.findIndex((y) => y[3] === x[3]) === n), ...rest.filter((x, n) => rest.findIndex((y) => y[3] === x[3]) !== n)].slice(0, more).map(([k]) => k);
   const sides = new Set(places.map(sideOfPlace)), seen = views.filter((v) => !NEVER.test(v) && !/details/i.test(v) && (!strict || sides.has(sideOf(v) || 'front'))).slice(0, 6);
   return { option_groups: [plain, ...best], ...(seen.length ? { options: seen } : {}) };
 }

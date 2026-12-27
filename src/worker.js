@@ -8,6 +8,7 @@ import { doorApi, doorPage, letIn, outside } from './gate.js';
 import { shop } from './merch/shop.js';
 import { carryDue } from './merch/carry.js';
 import { readCatalog } from './merch/catalog.js';
+import { looksTick } from './merch/looks.js';
 import { stockAll } from './merch/stock.js';
 import { kept } from './merch/store.js';
 import { langOfPath } from './merch/words.js';
@@ -62,6 +63,8 @@ export default {
   // carrying each product costs)
   async scheduled(controller, env, ctx) {
     if (!env.DB || !env.PRINTFUL_TOKEN) return;
+    // every minute: the pictures of the products with the designs on them, a few at a time (src/merch/looks.js)
+    if (controller?.cron === '* * * * *') { ctx.waitUntil(prepare(env).then(() => looksTick(env)).catch((error) => console.log('the looks could not be made', String(error?.message || error)))); return; }
     ctx.waitUntil(stockAll(env).catch((error) => console.log('the stock could not be checked', String(error?.message || error)))
       .then(() => carryDue(env)).catch((error) => console.log('the cost of carrying could not be read', String(error?.message || error)))
       // a reading of the partner's catalogue left unfinished (its page was closed) is carried on
