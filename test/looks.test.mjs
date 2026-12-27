@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { prepare } from '../src/admin/db.js';
 import { artFile, coloursOrder, fitIn } from '../src/merch/designs.js';
-import { coloursFor, familyOf, frontPictures, isDark, looksSeen, looksTick, paceOf } from '../src/merch/looks.js';
+import { coloursFor, familyOf, frontPictures, isDark, looksSeen, looksTick, paceAfter, paceOf } from '../src/merch/looks.js';
 import { keep, kept } from '../src/merch/store.js';
 import { fitKind, lookRank, placesOf, sectionOf, settle } from '../src/merch/wares.js';
 import { fakeD1 } from './d1.mjs';
@@ -75,8 +75,8 @@ test('a design is placed in a print area by the kind of print', () => {
 });
 
 // ---- the partner, for a test
-// (the real job never asks more than twice in 61 seconds and looks for a mock-up twelve seconds after asking)
-const QUICK = { gap: 0, window: 0, fresh: 0 };
+// (the real job keeps half a minute or more between two requests and looks for a mock-up twenty seconds after asking)
+const QUICK = { floor: 0, fresh: 0 };
 const REGION = { availability_regions: { EU: 'Europe' }, availability_status: [{ region: 'EU', status: 'in_stock' }] };
 const DETAIL = {
   71: { product: { id: 71, title: 'Unisex Staple T-Shirt | Bella + Canvas 3001', brand: 'Bella + Canvas', model: '3001', currency: 'EUR', description: 'A tee.', techniques: [{ key: 'DTG', is_default: true }, { key: 'EMBROIDERY' }], files: TEE.map(([type, title, cents]) => ({ type, title, additional_price: String(cents / 100) })), options: [] },
@@ -199,6 +199,8 @@ test('asked too often, the making waits; a mock-up that fails is tried again lat
   const paused = await kept(env, 'looks', null);
   assert.equal(seen.asked.length, 0); assert.equal((await look(env, 71, 'varsity')).state, 'todo');
   assert.ok(paused.pause >= before + 47000 && paused.pause <= Date.now() + 47000, 'the pause the partner asked for');
+  // (with the real floor the time between requests would now be half as much again; the diary says what happened)
+  assert.match(paused.log.map((l) => l[1]).join(' | '), /cer 71 varsity \(1 culori\): 429 You've recently sent too many requests/);
   // while it waits, nothing is asked
   await looksTick(env, QUICK); assert.equal(seen.calls.filter((c) => /create-task/.test(c)).length, 1);
   busy = false; await keep(env, 'looks', { ...paused, pause: 0 });
@@ -261,9 +263,12 @@ test('the admin switches the making on and off and shows what was made', async (
   assert.equal((await kept(env, 'looks', null)).on, false);
 });
 
-test('the partner is never asked more than twice in a minute; the same refusal three times in a row rests the making', async () => {
-  // nothing sent yet; one request 10 seconds ago; two in the last 40 seconds; two, the older one 70 seconds ago
-  assert.deepEqual([paceOf([], 100000), paceOf([90000], 100000), paceOf([60000, 90000], 100000), paceOf([30000, 95000], 100000)], [0, 20000, 21000, 25000]);
+test('the pace of the requests finds itself; the same refusal three times in a row rests the making', async () => {
+  // nothing sent yet; a request 10 seconds ago at the starting pace; the same with a minute kept between requests
+  assert.deepEqual([paceOf([], 100000), paceOf([90000], 100000), paceOf([60000, 90000], 100000, 60000), paceOf([30000], 100000, 60000)], [0, 20500, 50000, 0]);
+  // "too many": half as much time again between requests, up to three minutes; twenty requests taken: a tenth less, down to the start
+  assert.deepEqual([paceAfter({ gap: 30500, ok: 7 }, false), paceAfter({ gap: 150000, ok: 0 }, false), paceAfter({ gap: 45750, ok: 3 }, true), paceAfter({ gap: 45750, ok: 19 }, true), paceAfter({ gap: 31000, ok: 19 }, true)],
+    [{ gap: 45750, ok: 0 }, { gap: 180000, ok: 0 }, { gap: 45750, ok: 4 }, { gap: 41175, ok: 0 }, { gap: 30500, ok: 0 }]);
   const env = await newEnv();
   const seen = partner({ '/mockup-generator/create-task/71': () => new Response(JSON.stringify({ code: 400, result: 'Bad', error: { message: 'Daily limit of generated files reached.' } }), { status: 400 }),
     '/mockup-generator/create-task/19': () => new Response(JSON.stringify({ code: 400, result: 'Bad', error: { message: 'Daily limit of generated files reached.' } }), { status: 400 }) });

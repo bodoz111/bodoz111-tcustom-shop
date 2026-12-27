@@ -23,12 +23,15 @@ const FRONT_PICTURES = 2;     // pictures kept of the front, for one colour: the
 const TRIES = 3;              // times a look is asked for before it is given up
 const AGAIN = 10 * 60000;     // a look that failed waits this long for its next turn
 const SLOW = 15 * 60000;      // a mock-up not ready after this long is asked for again
-const GAP = 30000;            // between two requests
-const WINDOW = 61000;         // and never three requests in this long: the partner allows a new store two a minute, and
-                              // locks it out for a minute when it asks for more
+// The pace of the requests finds itself. The partner says a new store may ask twice a minute and is locked out for a
+// minute when it asks for more, but not how it counts. So the making starts at that pace, leaves more time between
+// requests each time the partner says "too many", and tries a little faster again after a run of requests it took.
+const FLOOR = 30500;          // the least time between two requests
+const CEIL = 180000;          // the most
+const SLOWER = 1.5, FASTER = 0.9, RUN = 20;   // after a refusal; after RUN requests taken
 const STREAK = 3;             // the same refusal this many times in a row is not about one look: the making rests
 const REST = 30 * 60000;
-const FRESH = 12000;          // a mock-up is not looked for sooner than this after it was asked for (the partner says ten seconds)
+const FRESH = 20000;          // a mock-up is not looked for sooner than this after it was asked for (the partner says ten seconds)
 const LETTER = { front: 'f' };
 
 // ---- colours
@@ -218,18 +221,23 @@ async function collect(env, fresh = FRESH) {
 const diary = [];
 const note = (what) => { diary.push([new Date().toISOString().slice(11, 19), clean(what, 120)]); };
 
-// how long to wait before the next request, given when the last ones were sent
-export const paceOf = (asks, at, gap = GAP, window = WINDOW) => Math.max(0, (asks.at(-2) || 0) + window - at, (asks.at(-1) || 0) + gap - at);
+// how long to wait before the next request, given when the last one was sent and the time kept between requests
+export const paceOf = (asks, at, gap = FLOOR) => Math.max(0, (asks.at(-1) || 0) + gap - at);
+// the time kept between requests after the partner took one more ("ok" in a row so far) or refused one as too many
+export const paceAfter = (pace, taken, floor = FLOOR) => (taken ? (pace.ok + 1 >= RUN ? { gap: Math.max(floor, Math.round(pace.gap * FASTER)), ok: 0 } : { gap: pace.gap, ok: pace.ok + 1 }) : { gap: Math.min(CEIL, Math.max(floor, Math.round(pace.gap * SLOWER))), ok: 0 });
 
-// One minute of the making: what was asked is collected, then up to two new requests are sent, half a minute apart.
-// State kept under "looks": { on, origin, busy, pause, error, asks, streak }. "origin" is where the partner fetches
-// the masters from; "asks" when the last two requests were sent.
-export async function looksTick(env, { gap = GAP, window = WINDOW, fresh = FRESH } = {}) {
+// One minute of the making: what was asked is collected, then up to two new requests are sent, at the pace found.
+// State kept under "looks": { on, origin, busy, pause, error, asks, pace, streak, log }. "origin" is where the
+// partner fetches the masters from; "asks" when the last requests were sent; "pace" the time kept between them.
+export async function looksTick(env, { floor = FLOOR, fresh = FRESH } = {}) {
   const state = await kept(env, 'looks', null), t = Date.now();
   if (!state?.on || !state.origin || !env.FILES || (state.busy && t < state.busy) || (state.pause && t < state.pause)) return;
   await keep(env, 'looks', { ...state, busy: t + 58000 });
   diary.length = 0;
   let pause = 0, error = state.error || '', asks = Array.isArray(state.asks) ? state.asks.slice(-2) : [], streak = state.streak || { error: '', n: 0 };
+  let pace = Number(state.pace?.gap) >= floor ? { gap: Number(state.pace.gap), ok: Number(state.pace.ok) || 0 } : { gap: floor, ok: 0 };
+  // what a request changed is kept at once: the next minute must know of it whatever becomes of this one
+  const sent = async (taken) => { asks = [...asks, Date.now()].slice(-2); if (taken !== null) pace = paceAfter(pace, taken, floor); await keep(env, 'looks', { ...(await kept(env, 'looks', {})), asks, pace }); };
   try {
     await settle(env);
     // a look made the way looks were made before is made again
@@ -237,22 +245,22 @@ export async function looksTick(env, { gap = GAP, window = WINDOW, fresh = FRESH
     for (let turn = 0, asked = 0; turn < 6 && asked < 2; turn++) {
       if (!(await collect(env, fresh))) return;
       // never more often than the partner allows; what does not fit in this minute waits for the next
-      const rest = paceOf(asks, Date.now(), gap, window);
+      const rest = paceOf(asks, Date.now(), pace.gap);
       if (rest > 0) { if (Date.now() - t + rest > 50000) break; await new Promise((done) => setTimeout(done, rest)); if (!(await collect(env, fresh))) return; }
       const did = await askNext(env, state.origin, streak);
       if (did === 'none') break;
-      if (did?.wait) { pause = Date.now() + did.wait * 1000; break; }
+      if (did?.wait) { await sent(false); note(`prea des: las ${Math.round(pace.gap / 1000)} s între cereri`); pause = Date.now() + did.wait * 1000; break; }
       if (did?.failed) {
-        asks = [...asks, Date.now()].slice(-2); streak = { error: did.failed, n: did.n };
+        await sent(null); streak = { error: did.failed, n: did.n };
         if (did.n >= STREAK) { pause = Date.now() + REST; error = `Furnizorul a refuzat de ${STREAK} ori la rând: ${did.failed} Mai încerc peste o jumătate de oră.`; break; }
       }
-      if (did === 'asked') { asked += 1; error = ''; asks = [...asks, Date.now()].slice(-2); streak = { error: '', n: 0 }; }
+      if (did === 'asked') { asked += 1; error = ''; streak = { error: '', n: 0 }; await sent(true); }
     }
   } catch (problem) { error = clean(String(problem?.message || problem), 300); console.log('the looks could not be made', error); } finally {
     const last = await kept(env, 'looks', {});
     const log = [...(Array.isArray(last.log) ? last.log : []), ...diary].slice(-40);
-    if (last.on || !last.error) await keep(env, 'looks', { ...last, busy: 0, pause, error, asks, streak, log });
-    else await keep(env, 'looks', { ...last, busy: 0, asks, streak, log });
+    if (last.on || !last.error) await keep(env, 'looks', { ...last, busy: 0, pause, error, asks, pace, streak, log });
+    else await keep(env, 'looks', { ...last, busy: 0, asks, pace, streak, log });
   }
 }
 
