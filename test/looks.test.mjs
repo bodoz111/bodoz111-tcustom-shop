@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { prepare } from '../src/admin/db.js';
 import { artFile, coloursOrder, fitIn } from '../src/merch/designs.js';
-import { coloursFor, familyOf, isDark, looksSeen, looksTick, paceOf } from '../src/merch/looks.js';
+import { coloursFor, familyOf, frontPictures, isDark, looksSeen, looksTick, paceOf } from '../src/merch/looks.js';
 import { keep, kept } from '../src/merch/store.js';
 import { fitKind, lookRank, placesOf, sectionOf, settle } from '../src/merch/wares.js';
 import { fakeD1 } from './d1.mjs';
@@ -44,7 +44,7 @@ test('a colour is known by its code: its family, and whether the product is a da
 });
 
 const V = (id, c, cc, s) => ({ id, c, cc, s, p: 1095 });
-const COLOURS = [['White', '#ffffff'], ['Black', '#0b0b0b'], ['Navy', '#212642'], ['Athletic Heather', '#cececc'], ['Dark Grey Heather', '#3f4043'], ['Red', '#b22234'], ['Natural', '#f3ecd6']];
+const COLOURS = [['White', '#ffffff'], ['Black', '#0b0b0b'], ['Navy', '#212642'], ['Sage', '#a8b5a2'], ['Athletic Heather', '#cececc'], ['Dark Grey Heather', '#3f4043'], ['Red', '#b22234'], ['Natural', '#f3ecd6']];
 const TEES = COLOURS.flatMap(([c, cc], n) => ['S', 'M', 'L'].map((s, k) => V(4000 + n * 10 + k, c, cc, s)));
 
 test('a design is shown in the colour it goes best on and in two more, each of another family', () => {
@@ -54,7 +54,10 @@ test('a design is shown in the colour it goes best on and in two more, each of a
   assert.deepEqual(names('lost'), ['Navy (dark)', 'Black (dark)', 'Athletic Heather']);
   assert.deepEqual(names('m-wing'), ['White', 'Navy (dark)', 'Athletic Heather']);
   // the variant that stands for a colour is its size M
-  assert.deepEqual(coloursFor('varsity', TEES).map((c) => c.v), [4021, 4001, 4031]);
+  assert.deepEqual(coloursFor('varsity', TEES).map((c) => c.v), [4021, 4001, 4041]);
+  // a greyish green is a green, not the grey of the three; among greys the one called so comes first
+  assert.deepEqual([familyOf('#a8b5a2', 'Sage'), familyOf('#cececc', 'Athletic Heather')], ['green', 'grey']);
+  assert.deepEqual(coloursFor('varsity', [V(1, 'Silver', '#a9a9ad', 'M'), V(2, 'Athletic Heather', '#cececc', 'M'), V(3, 'Navy', '#212642', 'M')]).map((c) => c.c), ['Navy', 'Athletic Heather', 'Silver']);
   // fewer colours than three, colours of no usual family, and a product not sold by colour
   assert.deepEqual(names('varsity', TEES.filter((v) => ['Red', 'Black'].includes(v.c))), ['Black (dark)', 'Red (dark)']);
   assert.deepEqual(coloursFor('varsity', [V(1, '', '', '11 oz'), V(2, '', '', '15 oz'), V(3, '', '', '20 oz')]), [{ c: '', cc: '', v: 2, dark: false }]);
@@ -100,8 +103,10 @@ function partner(over = {}) {
     if (path === '/mockup-generator/task') {
       const key = u.searchParams.get('task_key'), body = seen.tasks.get(key);
       // one picture of each place for each variant, its plain kind first and then one with somebody in it
-      const mockups = body.variant_ids.flatMap((v) => body.files.map((f) => ({ placement: f.placement, variant_ids: [v], mockup_url: `https://pics.example/${key}/${v}/${f.placement}.jpg`,
-        extra: [{ title: 'Front', option: f.placement === 'back' ? 'Back' : 'Front', option_group: 'Flat', url: `https://pics.example/${key}/${v}/${f.placement}.jpg` }, ...((body.option_groups || []).length > 1 && f.placement === 'front' ? [{ title: 'Front', option: 'Front', option_group: 'Men’s', url: `https://pics.example/${key}/${v}/front-worn.jpg` }] : [])] })));
+      const two = (body.option_groups || []).length > 1, plain = (body.option_groups || [])[0] || 'Default';
+      const mockups = body.variant_ids.flatMap((v) => body.files.map((f) => ({ placement: f.placement, variant_ids: [v], mockup_url: `https://pics.example/${key}/${v}/${f.placement}${two ? '-worn' : ''}.jpg`,
+        extra: [...(two ? [{ title: 'Front', option: 'Front', option_group: 'Men’s', url: `https://pics.example/${key}/${v}/${f.placement}-worn.jpg` }] : []), { title: 'Front', option: 'Front', option_group: plain, url: `https://pics.example/${key}/${v}/${f.placement}.jpg` },
+          { title: 'Back', option: 'Back', option_group: plain, url: `https://pics.example/${key}/${v}/${f.placement}-from-behind.jpg` }] })));
       return json({ task_key: key, status: 'completed', mockups });
     }
     return json('Not found', 404);
@@ -141,7 +146,7 @@ test('the shop takes what is made in Europe and has a print area; glasses for wi
   assert.deepEqual((await env.DB.prepare(`SELECT design, state FROM looks WHERE pf = 257`).all()).results, [{ design: 'stamps', state: 'ready' }]);
 });
 
-test('the pictures of a look are asked of the partner for every place and colour, and kept by colour and place', async () => {
+test('the pictures of a look are asked of the partner for its front alone, in every colour, and kept by colour', async () => {
   const env = await newEnv(), seen = partner();
   await keep(env, 'looks', { on: true, origin: 'https://tcustom.shop' });
   await looksTick(env, QUICK);
@@ -149,13 +154,12 @@ test('the pictures of a look are asked of the partner for every place and colour
   assert.equal(seen.asked.length, 2);
   const [dark, pale] = seen.asked;
   assert.deepEqual([dark.pf, dark.variant_ids, dark.format, dark.width], [71, [4021], 'jpg', 1000]);
-  assert.deepEqual(dark.files.map((f) => f.placement), ['front', 'back', 'sleeve_left', 'sleeve_right']);
-  assert.deepEqual(dark.files.map((f) => f.image_url), Array(4).fill('https://tcustom.shop/assets/merch/varsity-d-1.png'));
+  // nothing but the front: a mock-up shows every print it is given, and the product sold has the one
+  assert.deepEqual(dark.files.map((f) => [f.placement, f.image_url]), [['front', 'https://tcustom.shop/assets/merch/varsity-d-1.png']]);
   assert.deepEqual(dark.files[0].position, { area_width: 1800, area_height: 2400, width: 1440, height: 1387, top: 120, left: 180 });
-  assert.deepEqual(dark.files[2].position, { area_width: 600, area_height: 525, width: 502, height: 483, top: 21, left: 49 });
-  // a first product is asked for in its plain kind and one more, by the sides that carry a print
-  assert.deepEqual([dark.option_groups, dark.options], [['Flat', 'Men’s'], ['Front', 'Back', 'Left', 'Right']]);
-  assert.deepEqual([pale.variant_ids, pale.files[0].image_url], [[4001, 4031], 'https://tcustom.shop/assets/merch/varsity-l-1.png']);
+  // a first product is asked for in its plain kind and one more, seen from the side that carries the print
+  assert.deepEqual([dark.option_groups, dark.options], [['Flat', 'Men’s'], ['Front']]);
+  assert.deepEqual([pale.variant_ids, pale.files[0].image_url], [[4001, 4041], 'https://tcustom.shop/assets/merch/varsity-l-1.png']);
   assert.equal((await look(env, 71, 'varsity')).state, 'asked');
   // the product was read whole from the partner once, with the print areas of its own technique
   assert.deepEqual(seen.calls.filter((c) => /printfiles|sizes|GET \/products/.test(c)), ['GET /products/71', 'GET /mockup-generator/printfiles/71?technique=DTG', 'GET /products/71/sizes?unit=cm']);
@@ -166,16 +170,17 @@ test('the pictures of a look are asked of the partner for every place and colour
   assert.deepEqual(made.data.colours.map((c) => c.c), ['Navy', 'White', 'Athletic Heather']);
   assert.deepEqual(Object.keys(made.data.pics).sort(), ['athletic-heather', 'navy', 'white']);
   assert.deepEqual(Object.fromEntries(Object.entries(made.data.pics.navy).map(([place, urls]) => [place, urls.map((u) => u.split('?')[0])])),
-    { f: ['/shop/picture/b71/varsity-navy-f1.jpg', '/shop/picture/b71/varsity-navy-f2.jpg'], b: ['/shop/picture/b71/varsity-navy-b1.jpg'], l: ['/shop/picture/b71/varsity-navy-l1.jpg'], r: ['/shop/picture/b71/varsity-navy-r1.jpg'] });
-  // the first picture of the front is the product alone, the second the one with somebody in it
+    { f: ['/shop/picture/b71/varsity-navy-f1.jpg', '/shop/picture/b71/varsity-navy-f2.jpg'] });
+  // the first picture is the product alone (though the partner's own first one is the one with people), the second the one with somebody in it
   const bytes = (name) => env.FILES.get(`merch/b71/${name}`, { type: 'arrayBuffer' }).then((b) => new TextDecoder().decode(new Uint8Array(b).slice(3)));
   assert.deepEqual([await bytes('varsity-navy-f1.jpg'), await bytes('varsity-navy-f2.jpg')], ['/gt-1/4021/front.jpg', '/gt-1/4021/front-worn.jpg']);
+  assert.equal(made.data.m, 2);
   // the site serves them, through the closed door too (the partner's and Stripe's pages ask for them with no session)
   const served = await worker.fetch(new Request('https://tcustom.shop/shop/picture/b71/varsity-navy-f1.jpg'), env, {});
   assert.deepEqual([served.status, served.headers.get('content-type')], [200, 'image/jpeg']);
   // that minute also asked for the next looks: the mug (one request, one place, the plain kind alone), then, the
   // poster not being readable from the partner here, the T-shirt's next design
-  assert.deepEqual(seen.asked.slice(2).map((a) => [a.pf, a.variant_ids, a.files.map((f) => f.placement), a.option_groups]), [[19, [1320], ['default'], ['Default']], [71, [4001, 4061], ['front', 'back', 'sleeve_left', 'sleeve_right'], ['Flat', 'Men’s']]]);
+  assert.deepEqual(seen.asked.slice(2).map((a) => [a.pf, a.variant_ids, a.files.map((f) => f.placement), a.option_groups]), [[19, [1320], ['default'], ['Default']], [71, [4001, 4071], ['front'], ['Flat', 'Men’s']]]);
   assert.deepEqual(seen.asked[2].files[0].position, { area_width: 2700, area_height: 1050, width: 872, height: 840, top: 105, left: 914 });
   const poster = await look(env, 268, 'varsity');
   assert.deepEqual([poster.state, poster.tries], ['todo', 1]); assert.match(poster.error, /nu a putut fi citit/);
@@ -205,19 +210,30 @@ test('asked too often, the making waits; a mock-up that fails is tried again lat
   // ... and the making went on with the next looks meanwhile
   assert.ok(seen.asked.some((a) => a.pf === 19));
   // after three such turns it is given up, and the owner can send it back in the queue
-  await env.DB.prepare(`UPDATE looks SET tries = 2, at = NULL, data = ? WHERE pf = 71 AND design = 'varsity'`).bind(JSON.stringify({ colours: [{ c: 'Navy', cc: '#212642', v: 4021, dark: true }], parts: [{ dark: true, vs: [4021], areas: [['front', [1800, 2400]]], task: 'gt-1', since: new Date(Date.now() - 60000).toISOString(), done: false }], pics: {} })).run();
+  await env.DB.prepare(`UPDATE looks SET tries = 2, at = NULL, data = ? WHERE pf = 71 AND design = 'varsity'`).bind(JSON.stringify({ m: 2, colours: [{ c: 'Navy', cc: '#212642', v: 4021, dark: true }], parts: [{ dark: true, vs: [4021], areas: [['front', [1800, 2400]]], task: 'gt-1', since: new Date(Date.now() - 60000).toISOString(), done: false }], pics: {} })).run();
   await env.DB.prepare(`UPDATE looks SET state = 'asked' WHERE pf = 71 AND design = 'varsity'`).run();
   await looksTick(env, QUICK);
   assert.deepEqual([(await look(env, 71, 'varsity')).state, (await look(env, 71, 'varsity')).tries], ['failed', 3]);
 });
 
-test('a product the partner prints in one place only is made with its front alone', async () => {
-  const env = await newEnv();
-  const seen = partner({ '/mockup-generator/create-task/71': (u, init) => (JSON.parse(init.body).files.length > 1 ? new Response(JSON.stringify({ code: 400, result: 'Bad', error: { message: 'Maximum number of placements for this product is 1' } }), { status: 400 }) : null) });
+test('of what the partner made, the product alone comes first; a look made the old way is made again', async () => {
+  const P = (url, kind, view) => ({ title: view, option: view, option_group: kind, url: `https://pics.example/${url}` });
+  // a T-shirt: the partner's own first picture is the couple wearing it
+  const tee = [{ placement: 'front', variant_ids: [1], mockup_url: 'https://pics.example/couple.jpg', extra: [P('couple.jpg', 'Couple’s', 'Front'), P('flat-back.jpg', 'Flat', 'Back'), P('flat.jpg', 'Flat', 'Front'), P('flat-left.jpg', 'Flat', 'Left')] }];
+  assert.deepEqual(frontPictures(tee, 'Flat', true), ['https://pics.example/flat.jpg', 'https://pics.example/couple.jpg']);
+  // a mug, asked for in its plain kind alone: the front, then another view
+  const mug = [{ placement: 'default', variant_ids: [1], mockup_url: 'https://pics.example/handle-left.jpg', extra: [P('handle-left.jpg', 'Default', 'Handle on left'), P('front.jpg', 'Default', 'Front view')] }];
+  assert.deepEqual(frontPictures(mug, 'Default', false), ['https://pics.example/front.jpg', 'https://pics.example/handle-left.jpg']);
+  // clothes asked for in the plain kind alone keep the one picture: never a view of another side
+  assert.deepEqual(frontPictures([{ placement: 'front', mockup_url: 'https://pics.example/flat.jpg', extra: [P('flat.jpg', 'Flat', 'Front'), P('flat-back.jpg', 'Flat', 'Back')] }], 'Flat', true), ['https://pics.example/flat.jpg']);
+  // the partner said nothing of kinds and views: its own picture stands
+  assert.deepEqual(frontPictures([{ placement: 'front', mockup_url: 'https://pics.example/own.jpg' }], '', true), ['https://pics.example/own.jpg']);
+  const env = await newEnv(); partner();
+  await settle(env);
+  await env.DB.prepare(`UPDATE looks SET state = 'ready', at = ?, data = ? WHERE pf = 71 AND design = 'varsity'`).bind(new Date().toISOString(), JSON.stringify({ colours: [], parts: [{ areas: [['front', [1800, 2400]], ['back', [1800, 2400]]], done: true }], pics: {} })).run();
   await keep(env, 'looks', { on: true, origin: 'https://tcustom.shop' });
   await looksTick(env, QUICK);
-  assert.equal(Number(await env.DB.prepare(`SELECT single FROM wares WHERE pf = 71`).first('single')), 1);
-  assert.deepEqual(seen.asked.filter((a) => a.pf === 71).map((a) => a.files.map((f) => f.placement)), [['front'], ['front']]);
+  assert.equal((await look(env, 71, 'varsity')).state, 'asked');
 });
 
 test('the admin switches the making on and off and shows what was made', async () => {
@@ -240,7 +256,7 @@ test('the admin switches the making on and off and shows what was made', async (
   const page = await (await get('/admin/merch/poze')).text();
   assert.match(page, /Pornită/); assert.match(page, /Unisex Staple T-Shirt · Varsity/); assert.match(page, /\/shop\/picture\/b71\/varsity-navy-f1\.jpg/);
   const one = await (await get('/admin/merch/poze?p=71')).text();
-  assert.match(one, /Navy · spate/); assert.match(one, /varsity-white-l1\.jpg/);
+  assert.match(one, /Navy · față/); assert.match(one, /varsity-white-f2\.jpg/);
   assert.equal((await post('opreste')).headers.get('location'), '/admin/merch/poze?spus=oprit');
   assert.equal((await kept(env, 'looks', null)).on, false);
 });

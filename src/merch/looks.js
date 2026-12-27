@@ -1,19 +1,23 @@
-// A "look" is one product the shop sells with one design on it. Each look is shown in the colour the design goes
-// best on and in two more, and its pictures are the partner's own mock-ups of exactly that: the master of the design
-// placed in the product's print areas (the front, and where a buyer may add prints the back and the sleeves too).
+// A "look" is one product the shop sells with one design on its front. Each look is shown in the colour the design
+// goes best on and in two more, and its pictures are the partner's own mock-ups of exactly that: the master of the
+// design placed in the product's front print area, and nothing else on the product. (A mock-up shows every print it
+// is given, on every view: a front made together with a back and sleeves shows the sleeves printed too. The prints a
+// buyer adds are therefore not part of a look: their picture is made for the very combination that buyer chose.)
 //
 // The partner makes few mock-ups a minute, so the looks are made in the background, a few a minute, by the timed job:
 // the first products with every design, then every other product with one design, then the rest. One request carries
-// all the places and all the colours that take the same version of the art (light products, dark products).
+// all the colours that take the same version of the art (light products, dark products).
 import { clean, now } from '../admin/util.js';
 import { artFile, artSize, coloursOrder, fitIn } from './designs.js';
-import { asking, pick } from './make.js';
+import { asking } from './make.js';
 import { printful } from './printful.js';
 import { areaOf } from './range.js';
 import { catalogOne, keep, kept } from './store.js';
-import { EXTRAS, MAIN, WORN, fitKind, settle, wareRead } from './wares.js';
+import { MAIN, WORN, fitKind, settle, wareRead } from './wares.js';
 import { colourSlug } from './words.js';
 
+const MADE = 2;               // how looks are made now; a look made another way is made again (1: with the prints a
+                              // buyer may add, which then showed on the front too)
 const COLOURS = 3;            // colours a look is shown and sold in
 const FRONT_PICTURES = 2;     // pictures kept of the front, for one colour: the product alone, then one more
 const TRIES = 3;              // times a look is asked for before it is given up
@@ -25,7 +29,7 @@ const WINDOW = 61000;         // and never three requests in this long: the part
 const STREAK = 3;             // the same refusal this many times in a row is not about one look: the making rests
 const REST = 30 * 60000;
 const FRESH = 12000;          // a mock-up is not looked for sooner than this after it was asked for (the partner says ten seconds)
-const LETTER = { front: 'f', back: 'b', sl: 'l', sr: 'r' };
+const LETTER = { front: 'f' };
 
 // ---- colours
 const rgbOf = (cc) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(cc || '').trim()); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null; };
@@ -47,7 +51,7 @@ export function familyOf(cc, name = '') {
   const [h, s, l] = hsl(rgb);
   if (l >= 0.93 && s <= 0.25) return 'white';
   if (l < 0.11) return 'black';
-  if (s <= 0.14) return l < 0.42 ? 'dgrey' : l >= 0.9 ? 'white' : 'grey';
+  if (s <= 0.07) return l < 0.42 ? 'dgrey' : l >= 0.9 ? 'white' : 'grey';
   if (h >= 200 && h <= 255 && l < 0.32) return 'navy';
   if (h >= 25 && h <= 70 && l >= 0.78) return 'cream';
   return h < 15 || h >= 345 ? 'red' : h < 40 ? 'orange' : h < 70 ? 'yellow' : h < 170 ? 'green' : h < 200 ? 'teal' : h < 255 ? 'blue' : h < 300 ? 'purple' : 'pink';
@@ -55,6 +59,9 @@ export function familyOf(cc, name = '') {
 // what each usual family looks like, to take the nearest of several (the plain grey, not the darkest one)
 const LIKE = { white: [255, 255, 255], navy: [31, 42, 68], grey: [169, 169, 173], black: [17, 17, 17], cream: [239, 230, 208], dgrey: [69, 69, 69] };
 const far = (a, b) => (a && b ? (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 : 0);
+// ... and what it is usually called: a colour called so comes before one that only looks so
+const CALLED = { white: /^white$/i, navy: /navy/i, grey: /heather|gr[ae]y/i, black: /^black$/i, cream: /natural|cream|ecru|bone|ivory/i };
+const nearest = (list, fam) => [...list].sort((a, b) => (CALLED[fam]?.test(a.c) ? 0 : 1) - (CALLED[fam]?.test(b.c) ? 0 : 1) || far(rgbOf(a.cc), LIKE[fam]) - far(rgbOf(b.cc), LIKE[fam]))[0];
 // The colours one design is shown and sold in on one product: the one it goes best on, then two more, each of
 // another family where the product has them: [{ c, cc, v, dark }]. "v" is the variant that stands for the colour in
 // pictures: size M, or a middle size. A product not sold by colour gives one entry.
@@ -63,20 +70,20 @@ export function coloursFor(design, variants, most = COLOURS) {
   for (const v of variants || []) { const k = v.c || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(v); }
   const all = [...by.entries()].map(([c, list]) => { const mid = list.find((v) => v.s === 'M') || list[Math.floor((list.length - 1) / 2)]; return { c, cc: list[0].cc || '', v: mid.id, dark: isDark(list[0].cc, c), fam: familyOf(list[0].cc, c) }; });
   const out = [], take = (x) => { if (x && out.length < most && !out.includes(x)) out.push(x); };
-  for (const fam of coloursOrder(design)) { const of = all.filter((x) => x.fam === fam); if (of.length) take(of.sort((a, b) => far(rgbOf(a.cc), LIKE[fam]) - far(rgbOf(b.cc), LIKE[fam]))[0]); }
+  for (const fam of coloursOrder(design)) { const of = all.filter((x) => x.fam === fam); if (of.length) take(nearest(of, fam)); }
   for (const x of all) if (!out.some((o) => o.fam === x.fam)) take(x);
   for (const x of all) take(x);
   return out.map(({ fam, ...rest }) => rest);
 }
 
 // ---- what is asked of the partner
-// The requests one look takes: its colours grouped by the version of the art they take and by their print areas.
-// [{ dark, vs: [variant], areas: [[place, [width, height]]] }]; a colour with no print area for the front is left out.
+// The requests one look takes: its colours grouped by the version of the art they take and by their print area.
+// [{ dark, vs: [variant], areas: [['front', [width, height]]] }]; a colour with no print area for the front is left out.
 export function partsOf(ware, print, colours) {
-  const wanted = ['front', ...(EXTRAS.has(ware.section) && !ware.single ? ['back', 'sl', 'sr'] : [])].filter((p) => ware.places[p]), groups = new Map();
+  const groups = new Map();
   for (const col of colours) {
-    const areas = wanted.map((p) => [p, areaOf(print, col.v, ware.places[p])]).filter(([, a]) => a);
-    if (!areas.some(([p]) => p === 'front')) continue;
+    const area = areaOf(print, col.v, ware.places.front), areas = area ? [['front', area]] : [];
+    if (!area) continue;
     const sign = `${col.dark ? 'd' : 'l'}|${areas.map(([p, a]) => `${p}:${a.join('x')}`).join(',')}`;
     if (!groups.has(sign)) groups.set(sign, { dark: col.dark, vs: [], areas });
     groups.get(sign).vs.push(col.v);
@@ -87,7 +94,7 @@ export function partsOf(ware, print, colours) {
 export const filesOf = (design, ware, part, origin) => part.areas.map(([place, area]) => ({ place, type: ware.places[place], url: `${origin}/assets/merch/${artFile(design, part.dark)}`, position: fitIn(fitKind(ware.section, ware.places, place), area, artSize(design)) }));
 
 const wareOf = async (env, pf) => { const w = await env.DB.prepare(`SELECT pf, section, places, sold, rank, single, read_at FROM wares WHERE pf = ?`).bind(pf).first(); return w ? { ...w, places: w.places ? JSON.parse(w.places) : null } : null; };
-const saveLook = (env, pf, design, state, data, more = {}) => env.DB.prepare(`UPDATE looks SET state = ?, data = ?, at = ?, tries = ?, error = ? WHERE pf = ? AND design = ?`).bind(state, JSON.stringify(data), now(), more.tries ?? 0, more.error ?? null, pf, design).run();
+const saveLook = (env, pf, design, state, data, more = {}) => env.DB.prepare(`UPDATE looks SET state = ?, data = ?, at = ?, tries = ?, error = ? WHERE pf = ? AND design = ?`).bind(state, JSON.stringify({ ...data, m: MADE }), now(), more.tries ?? 0, more.error ?? null, pf, design).run();
 // a look that could not be asked for or made: its next turn comes later; after a few times it is given up ("soft":
 // the refusal is not about this look, so the turn does not count)
 const failLook = (env, row, data, error, last = false, soft = false) => { const tries = (row.tries || 0) + (soft ? 0 : 1); return saveLook(env, row.pf, row.design, last || tries >= TRIES ? 'failed' : 'todo', { ...data, parts: null }, { tries, error: clean(error, 300) }); };
@@ -122,25 +129,36 @@ async function askNext(env, origin, streak = { error: '', n: 0 }) {
   // a kind or a view the partner does not take for this product: asked again its plain way
   if (!got.ok && ask.option_groups && got.status !== 429 && /option/i.test(got.error || '')) got = await printful(env, `/mockup-generator/create-task/${row.pf}`, { method: 'POST', body });
   if (!got.ok && (got.status === 429 || /too many|rate limit/i.test(got.error || ''))) return { wait: Math.min(180, Math.max(30, Number(/(\d+)\s*sec/i.exec(got.error || '')?.[1]) || 60)) };
-  // the partner prints this product in one place only: its looks are made with the front alone
-  if (!got.ok && part.areas.length > 1 && /maximum number of placements/i.test(got.error || '')) {
-    await env.DB.prepare(`UPDATE wares SET single = 1 WHERE pf = ?`).bind(row.pf).run();
-    await saveLook(env, row.pf, row.design, 'todo', { ...data, parts: null }, { tries: row.tries });
-    await env.DB.prepare(`UPDATE looks SET at = NULL WHERE pf = ? AND design = ?`).bind(row.pf, row.design).run();
-    return 'again';
-  }
   if (!got.ok || !got.result?.task_key) {
     const why = clean(got.error || 'răspuns fără cheie de sarcină', 300), n = streak.error === why ? streak.n + 1 : 1;
     await failLook(env, row, data, why, false, n >= STREAK);
     return { failed: why, n };
   }
-  part.task = clean(got.result.task_key, 80); part.since = now();
+  part.task = clean(got.result.task_key, 80); part.since = now(); part.plain = ask.option_groups?.[0] || '';
   await saveLook(env, row.pf, row.design, 'asked', data, { tries: row.tries });
   return 'asked';
 }
 
+// The pictures kept of a look's front, of what the partner made for one colour: the product alone, on a plain ground
+// and seen from the front, first (the partner's own first picture is often one with people in it), then one more:
+// somebody wearing or holding it, else another view. On clothes ("strict") a view of another side is never taken.
+const SIDE = /back|left|right|label|inside|detail|zoom|close/i, WORN_KIND = /\b(men'?s?|women'?s?|unisex|models?|person|people|kids?|youth|boys?|girls?|toddlers?|bab(y|ies)|couple'?s?|on[- ]body|lifestyle)\b/i;
+export function frontPictures(mine, plain, strict) {
+  const all = [];
+  for (const m of mine) {
+    const twin = (m.extra || []).find((x) => x.url && x.url === m.mockup_url);
+    all.push({ url: m.mockup_url, kind: `${twin?.option_group || ''}`, view: `${twin?.option || twin?.title || ''}`, main: true });
+    for (const x of m.extra || []) all.push({ url: x.url, kind: `${x.option_group || ''}`, view: `${x.option || x.title || ''}`, main: false });
+  }
+  const good = all.filter((x, n) => /^https:\/\//.test(x.url || '') && all.findIndex((y) => y.url === x.url) === n), front = (x) => !SIDE.test(x.view);
+  const alone = (x) => (plain ? x.kind === plain : !WORN_KIND.test(x.kind));
+  const first = good.find((x) => alone(x) && /^front( \d+)?$/i.test(x.view.trim())) || good.find((x) => alone(x) && front(x)) || good.find((x) => front(x)) || good[0];
+  const second = good.find((x) => x !== first && !alone(x) && front(x)) || (strict ? null : good.find((x) => x !== first && x.kind === first?.kind)) || null;
+  return [first, second].filter(Boolean).slice(0, FRONT_PICTURES).map((x) => x.url);
+}
+
 // Copies the pictures of one finished request into the site's file store, under names of their own, and returns
-// them by colour and place: { <colour>: { f: [address], b: [...] } }; null when the store takes no more files.
+// them by colour and place: { <colour>: { f: [address] } }; null when the store takes no more files.
 async function copyPictures(env, row, data, ware, part, mockups) {
   const out = {}, stamp = Date.now().toString(36), strict = WORN.has(ware.section);
   for (const v of part.vs) {
@@ -150,8 +168,7 @@ async function copyPictures(env, row, data, ware, part, mockups) {
       // (the partner's pictures of this place on this colour; all of the colour's, where one place alone was asked
       // for and the partner calls it otherwise in its answer)
       const type = ware.places[place], ofColour = mockups.filter((m) => !Array.isArray(m.variant_ids) || m.variant_ids.includes(v)), named = ofColour.filter((m) => m.placement === type);
-      const mine = named.length || part.areas.length > 1 ? named : ofColour, own = mine[0]?.mockup_url;
-      const urls = (place === 'front' ? [own, ...pick(mine, [type], FRONT_PICTURES + 1, strict).filter((u) => u !== own)] : [own]).filter(Boolean).slice(0, place === 'front' ? FRONT_PICTURES : 1), made = [];
+      const mine = named.length ? named : ofColour, urls = frontPictures(mine, part.plain || '', strict), made = [];
       for (const [n, url] of urls.entries()) {
         const picture = await fetch(url, { signal: AbortSignal.timeout(20000) }).catch(() => null);
         if (!picture?.ok) continue;
@@ -207,6 +224,8 @@ export async function looksTick(env, { gap = GAP, window = WINDOW, fresh = FRESH
   let pause = 0, error = state.error || '', asks = Array.isArray(state.asks) ? state.asks.slice(-2) : [], streak = state.streak || { error: '', n: 0 };
   try {
     await settle(env);
+    // a look made the way looks were made before is made again
+    await env.DB.prepare(`UPDATE looks SET state = 'todo', data = NULL, at = NULL, tries = 0, error = NULL WHERE state IN ('asked', 'ready', 'failed') AND (data IS NULL OR data NOT LIKE ?)`).bind(`%"m":${MADE}%`).run();
     for (let turn = 0, asked = 0; turn < 6 && asked < 2; turn++) {
       if (!(await collect(env, fresh))) return;
       // never more often than the partner allows; what does not fit in this minute waits for the next
