@@ -59,10 +59,15 @@ export const fitKind = (section, places, place) => (place === 'front' || place =
 // on every other product (so each is seen once, early); then the rest, product by product.
 export const lookRank = (wareRank, design) => { const d = Math.max(0, designKeys.indexOf(design)); return wareRank < 100 ? d * 100 + wareRank : d === 0 ? 10000 + wareRank : 100000 + wareRank * 100 + d; };
 
-// Gives each product made in Europe its row: department, places, whether it is sold, its turn. A product that is in
-// already keeps what it has. Sold ones get a look to make for every design. Returns how many rows were added.
+// Gives each product made in Europe its row: department, places, whether it is sold, its turn. Sold are the ones
+// printed in a print area (catalog.js: kind "print") that have a place for a print and are not left out. A product
+// that is in already keeps what it has. Sold ones get a look to make for every design. Returns how many rows were added.
 export async function settle(env) {
-  const { results: rows } = await env.DB.prepare(`SELECT b.pf, b.title, b.category, b.techniques, b.low, b.data FROM bases b LEFT JOIN wares w ON w.pf = b.pf WHERE b.gone = 0 AND b.europe > 0 AND w.pf IS NULL ORDER BY b.low, b.pf`).all();
+  // What is cut and sewn from cloth printed all over waits for art of its own, whatever print areas it has: it is
+  // not sold, and what was waiting to be made of it is dropped.
+  await env.DB.batch([env.DB.prepare(`UPDATE wares SET sold = 0 WHERE sold = 1 AND pf IN (SELECT pf FROM bases WHERE kind <> 'print')`),
+    env.DB.prepare(`DELETE FROM looks WHERE state = 'todo' AND pf IN (SELECT pf FROM wares WHERE sold = 0)`)]);
+  const { results: rows } = await env.DB.prepare(`SELECT b.pf, b.title, b.category, b.kind, b.techniques, b.low, b.data FROM bases b LEFT JOIN wares w ON w.pf = b.pf WHERE b.gone = 0 AND b.europe > 0 AND w.pf IS NULL ORDER BY b.low, b.pf`).all();
   if (!rows.length) return 0;
   const { results: cats } = await env.DB.prepare(`SELECT id, parent, title FROM base_categories`).all(), byId = new Map(cats.map((c) => [c.id, c]));
   const pathOf = (id) => { const out = []; for (let c = byId.get(id), k = 0; c && k < 6; c = byId.get(c.parent), k++) out.unshift(c.title); return out.join(' › '); };
@@ -72,7 +77,7 @@ export async function settle(env) {
   const order = Object.fromEntries(DEPTS.map(([key], n) => [key, n])), writes = [];
   const wares = rows.map((r) => {
     const data = r.data ? JSON.parse(r.data) : {}, places = placesOf(data.files, String(r.techniques || '').split(',')), section = places ? sectionOf(pathOf(r.category), r.title) : '';
-    return { pf: r.pf, section, places, sold: places && !LEFT_OUT.has(r.pf) && !twin(r.title) ? 1 : 0, low: r.low || 0 };
+    return { pf: r.pf, section, places, sold: places && r.kind === 'print' && !LEFT_OUT.has(r.pf) && !twin(r.title) ? 1 : 0, low: r.low || 0 };
   });
   // the first products in their own order, the others by department and price
   const rest = wares.filter((w) => !MAIN.includes(w.pf)).sort((a, b) => (order[a.section] ?? 99) - (order[b.section] ?? 99) || a.low - b.low || a.pf - b.pf);

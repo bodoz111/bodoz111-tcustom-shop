@@ -114,17 +114,18 @@ async function newEnv() {
   const at = new Date().toISOString(), cats = [[6, 0, 'Men’s clothing'], [24, 6, 'All shirts'], [60, 0, 'Home & living'], [61, 60, 'Drinkware & coasters'], [62, 61, 'Mugs'], [48, 0, 'Accessories'], [49, 48, 'Bags'], [55, 60, 'Wall art'], [56, 55, 'Posters']];
   for (const [id, parent, title] of cats) await env.DB.prepare(`INSERT INTO base_categories (id, parent, title) VALUES (?, ?, ?)`).bind(id, parent, title).run();
   const bases = [[71, 'Unisex Staple T-Shirt | Bella + Canvas 3001', 24, 'DTG,EMBROIDERY', 1095, TEE], [19, 'White Glossy Mug', 62, 'SUBLIMATION', 575, F('default', 'mockup')], [1553, 'Cotton Color Tote Bag | Westford Mill W101', 49, 'EMBROIDERY,DTFILM', 950, F('embroidery_apparel_front')],
-    [632, 'Wine Tumbler', 62, 'UV', 1625, F('default')], [1, 'Enhanced Matte Paper Poster (in)', 56, 'DIGITAL', 525, F('default')], [268, 'Enhanced Matte Paper Poster (cm)', 56, 'DIGITAL', 775, F('default')]];
-  for (const [pf, title, category, techniques, low, files] of bases) await env.DB.prepare(`INSERT INTO bases (pf, title, category, kind, techniques, europe, low, listed_at, read_at, data) VALUES (?, ?, ?, 'print', ?, 3, ?, ?, ?, ?)`).bind(pf, title, category, techniques, low, at, at, JSON.stringify({ files })).run();
+    [632, 'Wine Tumbler', 62, 'UV', 1625, F('default')], [1, 'Enhanced Matte Paper Poster (in)', 56, 'DIGITAL', 525, F('default')], [268, 'Enhanced Matte Paper Poster (cm)', 56, 'DIGITAL', 775, F('default')],
+    [257, 'All-Over Print Men’s Crew Neck T-Shirt', 24, 'CUT-SEW', 1895, F('front', 'back', 'sleeve_left', 'sleeve_right')]];
+  for (const [pf, title, category, techniques, low, files] of bases) await env.DB.prepare(`INSERT INTO bases (pf, title, category, kind, techniques, europe, low, listed_at, read_at, data) VALUES (?, ?, ?, ?, ?, 3, ?, ?, ?, ?)`).bind(pf, title, category, techniques === 'CUT-SEW' ? 'cut' : 'print', techniques, low, at, at, JSON.stringify({ files })).run();
   return env;
 }
 const look = async (env, pf, design) => { const row = await env.DB.prepare(`SELECT state, tries, error, data FROM looks WHERE pf = ? AND design = ?`).bind(pf, design).first(); return row ? { ...row, data: row.data ? JSON.parse(row.data) : null } : null; };
 
-test('the shop takes what is made in Europe and has a print area; glasses for wine and posters by the inch stay out', async () => {
+test('the shop takes what is made in Europe and has a print area; glasses for wine, posters by the inch and what is cut from printed cloth stay out', async () => {
   const env = await newEnv();
-  assert.equal(await settle(env), 6);
+  assert.equal(await settle(env), 7);
   const { results } = await env.DB.prepare(`SELECT pf, section, sold, rank, places FROM wares ORDER BY pf`).all(), by = Object.fromEntries(results.map((r) => [r.pf, r]));
-  assert.deepEqual(Object.fromEntries(results.map((r) => [r.pf, r.sold])), { 1: 0, 19: 1, 71: 1, 268: 1, 632: 0, 1553: 0 });
+  assert.deepEqual(Object.fromEntries(results.map((r) => [r.pf, r.sold])), { 1: 0, 19: 1, 71: 1, 257: 0, 268: 1, 632: 0, 1553: 0 });
   assert.deepEqual([by[71].section, by[19].section, by[268].section, by[1553].places], ['tricouri', 'cani', 'postere', null]);
   // a look to make for every design on every product sold; the first products come first, design by design
   assert.equal(Number(await env.DB.prepare(`SELECT COUNT(*) AS n FROM looks`).first('n')), 3 * 19);
@@ -132,6 +133,12 @@ test('the shop takes what is made in Europe and has a print area; glasses for wi
   assert.deepEqual([lookRank(0, 'varsity'), lookRank(6, 'stamps'), lookRank(140, 'varsity'), lookRank(140, 'stamps')], [0, 106, 10140, 114001]);
   // nothing is added twice
   assert.equal(await settle(env), 0);
+  // a product once taken in by mistake leaves, with what was waiting to be made of it; what was made stays
+  await env.DB.prepare(`UPDATE wares SET sold = 1 WHERE pf = 257`).run();
+  await env.DB.batch(['varsity', 'stamps'].map((d, n) => env.DB.prepare(`INSERT INTO looks (pf, design, state, rank) VALUES (257, ?, ?, 5)`).bind(d, n ? 'ready' : 'todo')));
+  await settle(env);
+  assert.equal(Number(await env.DB.prepare(`SELECT sold FROM wares WHERE pf = 257`).first('sold')), 0);
+  assert.deepEqual((await env.DB.prepare(`SELECT design, state FROM looks WHERE pf = 257`).all()).results, [{ design: 'stamps', state: 'ready' }]);
 });
 
 test('the pictures of a look are asked of the partner for every place and colour, and kept by colour and place', async () => {
