@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { prepare } from '../src/admin/db.js';
 import { artFile, coloursOrder, fitIn } from '../src/merch/designs.js';
-import { coloursFor, familyOf, frontPictures, isDark, looksSeen, looksTick, paceAfter, paceOf } from '../src/merch/looks.js';
+import { burstAfter, burstWait, coloursFor, familyOf, frontPictures, isDark, looksSeen, looksTick } from '../src/merch/looks.js';
 import { keep, kept } from '../src/merch/store.js';
 import { fitKind, lookRank, placesOf, sectionOf, settle } from '../src/merch/wares.js';
 import { fakeD1 } from './d1.mjs';
@@ -75,8 +75,8 @@ test('a design is placed in a print area by the kind of print', () => {
 });
 
 // ---- the partner, for a test
-// (the real job keeps half a minute or more between two requests and looks for a mock-up twenty seconds after asking)
-const QUICK = { floor: 0, fresh: 0 };
+// (the real job sends two requests, rests a minute, and looks for a mock-up twenty seconds after asking at the soonest)
+const QUICK = { reset: 0, fresh: 0 };
 const REGION = { availability_regions: { EU: 'Europe' }, availability_status: [{ region: 'EU', status: 'in_stock' }] };
 const DETAIL = {
   71: { product: { id: 71, title: 'Unisex Staple T-Shirt | Bella + Canvas 3001', brand: 'Bella + Canvas', model: '3001', currency: 'EUR', description: 'A tee.', techniques: [{ key: 'DTG', is_default: true }, { key: 'EMBROIDERY' }], files: TEE.map(([type, title, cents]) => ({ type, title, additional_price: String(cents / 100) })), options: [] },
@@ -198,8 +198,8 @@ test('asked too often, the making waits; a mock-up that fails is tried again lat
   await looksTick(env, QUICK);
   const paused = await kept(env, 'looks', null);
   assert.equal(seen.asked.length, 0); assert.equal((await look(env, 71, 'varsity')).state, 'todo');
-  assert.ok(paused.pause >= before + 47000 && paused.pause <= Date.now() + 47000, 'the pause the partner asked for');
-  // (with the real floor the time between requests would now be half as much again; the diary says what happened)
+  assert.ok(paused.pause >= before + 48500 && paused.pause <= Date.now() + 48500, 'the pause the partner asked for, and a little');
+  // the diary says what happened
   assert.match(paused.log.map((l) => l[1]).join(' | '), /cer 71 varsity \(1 culori\): 429 You've recently sent too many requests/);
   // while it waits, nothing is asked
   await looksTick(env, QUICK); assert.equal(seen.calls.filter((c) => /create-task/.test(c)).length, 1);
@@ -263,12 +263,17 @@ test('the admin switches the making on and off and shows what was made', async (
   assert.equal((await kept(env, 'looks', null)).on, false);
 });
 
-test('the pace of the requests finds itself; the same refusal three times in a row rests the making', async () => {
-  // nothing sent yet; a request 10 seconds ago at the starting pace; the same with a minute kept between requests
-  assert.deepEqual([paceOf([], 100000), paceOf([90000], 100000), paceOf([60000, 90000], 100000, 60000), paceOf([30000], 100000, 60000)], [0, 20500, 50000, 0]);
-  // "too many": half as much time again between requests, up to three minutes; twenty requests taken: a tenth less, down to the start
-  assert.deepEqual([paceAfter({ gap: 30500, ok: 7 }, false), paceAfter({ gap: 150000, ok: 0 }, false), paceAfter({ gap: 45750, ok: 3 }, true), paceAfter({ gap: 45750, ok: 19 }, true), paceAfter({ gap: 31000, ok: 19 }, true)],
-    [{ gap: 45750, ok: 0 }, { gap: 180000, ok: 0 }, { gap: 45750, ok: 4 }, { gap: 41175, ok: 0 }, { gap: 30500, ok: 0 }]);
+test('two requests, then a minute’s rest, as the partner counts; the same refusal three times in a row rests the making', async () => {
+  // as it went on 27 December: a request at 16:30:40 and one at 16:31:13 were taken; the one at 16:31:44 was refused
+  // with "try again after 29 seconds", a minute after the second
+  const at = (clock) => Date.parse(`2026-12-27T${clock}Z`);
+  let burst = burstAfter(null, at('16:30:40'));
+  assert.equal(burstWait(burst, at('16:30:41')), 0);
+  burst = burstAfter(burst, at('16:31:13'));
+  assert.deepEqual([burst.n, burstWait(burst, at('16:31:44')), burstWait(burst, at('16:32:14')), burstWait(burst, at('16:32:15'))], [2, 30500, 500, 0]);
+  // after the rest it counts from one again
+  assert.deepEqual(burstAfter(burst, at('16:32:15')), { n: 1, last: at('16:32:15') });
+  assert.equal(burstWait(null, 5), 0);
   const env = await newEnv();
   const seen = partner({ '/mockup-generator/create-task/71': () => new Response(JSON.stringify({ code: 400, result: 'Bad', error: { message: 'Daily limit of generated files reached.' } }), { status: 400 }),
     '/mockup-generator/create-task/19': () => new Response(JSON.stringify({ code: 400, result: 'Bad', error: { message: 'Daily limit of generated files reached.' } }), { status: 400 }) });
