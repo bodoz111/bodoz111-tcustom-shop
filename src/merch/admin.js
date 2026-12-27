@@ -288,7 +288,7 @@ async function orderPage(env, id, params, origin) {
     for (const id of l.text.at) { const type = typeOf(id), area = print ? areaOf(print, l.v, type) : null; if (area) drawn.push([`${l.ro}, ${P.ro.place[id]}`, await fileAddress(env, origin, l.text, area, darkOn(entry, { c: l.c }) ? 'white' : 'black'), darkOn(entry, { c: l.c })]); }
   }
   const pf = order.printful || {}, inv = order.invoice || {}, mail = order.mail || {}, left = !pf.id || !inv.at || !mail.at, ships = order.ships || [];
-  const body = `${crumbs(['Comenzi', '/admin/comenzi?tip=magazin'], [`M-${id}`, ''])}<div class="top"><h1>Comanda M-${id}</h1></div>
+  const body = `${crumbs(['Comenzi', '/admin/merch'], [`M-${id}`, ''])}<div class="top"><h1>Comanda M-${id}</h1></div>
 ${told({ reluat: 'Am încercat din nou pașii rămași.', proba: 'Ți-am trimis e-mailul de probă pe adresa ta. Clientul nu a primit nimic.', probanu: 'E-mailul de probă nu a plecat. Încearcă din nou.' }[params.get('spus')] || '')}${told(order.mode !== 'live' ? 'Comandă de test: plata e cu bani falși, comanda la Printful rămâne ciornă, factura e ciornă.' : '')}${told(order.paid && (order.paid.total !== row.total || order.paid.currency !== cur) ? `Stripe a încasat ${price(order.paid.total, 'ro', order.paid.currency)}, iar comanda era de ${price(row.total, 'ro', cur)}. Verifică în Stripe.` : '', true)}
 ${panel('Ce s-a comandat', `<div class="scroll"><table class="lines parts-t"><thead><tr><th>Produs</th><th class="n">Buc.</th><th class="n">Valoare</th></tr></thead><tbody>
 ${order.lines.map((l) => `<tr><td><b>${esc(l.ro)}</b><small>${esc(about(l))}</small></td><td class="n">${l.q}</td><td class="n">${price(l.price * l.q, 'ro', cur)}</td></tr>`).join('\n')}
