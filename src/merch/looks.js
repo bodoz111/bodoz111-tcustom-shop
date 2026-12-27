@@ -126,6 +126,7 @@ async function askNext(env, origin, streak = { error: '', n: 0 }) {
   // the plain kind of picture; for the first products one more kind, with somebody wearing or holding the product
   const ask = asking(product.print, files.map((f) => f.type), WORN.has(ware.section), MAIN.includes(row.pf) ? 1 : 0);
   let got = await printful(env, `/mockup-generator/create-task/${row.pf}`, { method: 'POST', body: { ...body, ...ask } });
+  note(`cer ${row.pf} ${row.design} (${part.vs.length} culori): ${got.ok ? 'primit' : `${got.status} ${got.error}`}`);
   // a kind or a view the partner does not take for this product: asked again its plain way
   if (!got.ok && ask.option_groups && got.status !== 429 && /option/i.test(got.error || '')) got = await printful(env, `/mockup-generator/create-task/${row.pf}`, { method: 'POST', body });
   if (!got.ok && (got.status === 429 || /too many|rate limit/i.test(got.error || ''))) return { wait: Math.min(180, Math.max(30, Number(/(\d+)\s*sec/i.exec(got.error || '')?.[1]) || 60)) };
@@ -192,6 +193,7 @@ async function collect(env, fresh = FRESH) {
     for (const part of data.parts || []) {
       if (!part.task || part.done || Date.now() - Date.parse(part.since) < fresh) continue;
       const got = await printful(env, `/mockup-generator/task?task_key=${encodeURIComponent(part.task)}`);
+      note(`întreb de ${row.pf} ${row.design}: ${got.ok ? got.result?.status : `${got.status} ${got.error}`}`);
       if (!got.ok) { if (got.status === 429) return true; part.fails = (part.fails || 0) + 1; changed = true; if (part.fails >= TRIES) failed = got.error; continue; }
       const status = got.result?.status;
       if (status === 'pending') { if (Date.now() - Date.parse(part.since) > SLOW) { part.task = null; part.fails = (part.fails || 0) + 1; changed = true; if (part.fails >= TRIES) failed = 'macheta nu a fost gata după trei încercări'; } continue; }
@@ -211,6 +213,11 @@ async function collect(env, fresh = FRESH) {
   return true;
 }
 
+// A short diary of what was asked of the partner and how it answered, kept with the state (the last forty lines):
+// the way to see what pace the partner really allows. [time, what]
+const diary = [];
+const note = (what) => { diary.push([new Date().toISOString().slice(11, 19), clean(what, 120)]); };
+
 // how long to wait before the next request, given when the last ones were sent
 export const paceOf = (asks, at, gap = GAP, window = WINDOW) => Math.max(0, (asks.at(-2) || 0) + window - at, (asks.at(-1) || 0) + gap - at);
 
@@ -221,6 +228,7 @@ export async function looksTick(env, { gap = GAP, window = WINDOW, fresh = FRESH
   const state = await kept(env, 'looks', null), t = Date.now();
   if (!state?.on || !state.origin || !env.FILES || (state.busy && t < state.busy) || (state.pause && t < state.pause)) return;
   await keep(env, 'looks', { ...state, busy: t + 58000 });
+  diary.length = 0;
   let pause = 0, error = state.error || '', asks = Array.isArray(state.asks) ? state.asks.slice(-2) : [], streak = state.streak || { error: '', n: 0 };
   try {
     await settle(env);
@@ -242,8 +250,9 @@ export async function looksTick(env, { gap = GAP, window = WINDOW, fresh = FRESH
     }
   } catch (problem) { error = clean(String(problem?.message || problem), 300); console.log('the looks could not be made', error); } finally {
     const last = await kept(env, 'looks', {});
-    if (last.on || !last.error) await keep(env, 'looks', { ...last, busy: 0, pause, error, asks, streak });
-    else await keep(env, 'looks', { ...last, busy: 0, asks, streak });
+    const log = [...(Array.isArray(last.log) ? last.log : []), ...diary].slice(-40);
+    if (last.on || !last.error) await keep(env, 'looks', { ...last, busy: 0, pause, error, asks, streak, log });
+    else await keep(env, 'looks', { ...last, busy: 0, asks, streak, log });
   }
 }
 
