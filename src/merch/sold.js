@@ -8,7 +8,7 @@
 import { now } from '../admin/util.js';
 import { bnrRate } from '../admin/smartbill.js';
 import { artFile, artSize, fitIn, isDesign } from './designs.js';
-import { isDark } from './looks.js';
+import { familyOf, isDark } from './looks.js';
 import { DESIGNS, SECTIONS, TIMES, areaOf, retail, retailLei } from './range.js';
 import { inStock } from './stock.js';
 import { catalogOne, keep, kept } from './store.js';
@@ -28,7 +28,8 @@ const designOf = (key) => DESIGNS.find((d) => d[0] === key) || [key, '', key];
 export const designsIn = (col) => (COLLECTIONS.some(([k]) => k === col) ? DESIGNS.filter((d) => d[1] === col || (col === 'case' && HOUSES.includes(d[1]))).map((d) => d[0]) : []);
 // A product's name: the design, then the partner's name for the thing. (The names of the things are the partner's
 // English ones in both languages until they are written in Romanian.)
-const namesOf = (title, design) => { const name = `${designOf(design)[2]} · ${String(title).split('|')[0].trim()}`; return { ro: name, en: name }; };
+export const thingOf = (title) => String(title).split('|')[0].trim().replace(/\s*\((?:cm|in)\)\s*$/i, '');
+const namesOf = (title, design) => { const thing = thingOf(title), name = `${designOf(design)[2]} · ${String(title).split('|')[0].trim()}`; return { ro: name, en: name, thing: { ro: thing, en: thing }, designName: designOf(design)[2] }; };
 // a look's pictures of one colour: of the side that carries its print
 const picsOf = (data, colour) => { const p = data?.pics?.[colourSlug(colour || '') || 'one']; return p?.f || p?.b || []; };
 
@@ -47,6 +48,13 @@ export async function renewRate(env, days = 7) {
   if (fresh) await keep(env, 'curs', fresh);
 }
 
+// Sizes in the order people read them: the partner hands them over by the alphabet ("2XL, 3XL, L, M, S, XL").
+// Clothes' sizes by their scale, children's by age, everything else by its figures ("11 oz" before "15 oz").
+const SCALE = { XXS: 0, '2XS': 0, XS: 1, S: 2, M: 3, L: 4, XL: 5, XXL: 6, '2XL': 6, XXXL: 7, '3XL': 7, '4XL': 8, '5XL': 9, '6XL': 10 };
+const figures = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+const sizeKind = (size) => { const t = String(size || '').toUpperCase().trim(), age = /^(\d+)(?:-(\d+))?([YM])$/.exec(t); return t in SCALE ? [0, SCALE[t]] : age ? [1, Number(age[1]) * (age[3] === 'Y' ? 12 : 1)] : [2, 0]; };
+export const bySize = (a, b) => { const [ka, ra] = sizeKind(a), [kb, rb] = sizeKind(b); return ka - kb || ra - rb || figures.compare(String(a || ''), String(b || '')); };
+
 // The light facts of a partner's product, for cards: by colour, what it costs at the least and at the most and the
 // sizes it comes in. Kept beside the wares, made from the product as last read the first time they are asked for.
 export const factsFrom = (product) => {
@@ -56,6 +64,7 @@ export const factsFrom = (product) => {
     f.low = Math.min(f.low, v.p); f.high = Math.max(f.high, v.p);
     if (v.s && !f.sizes.includes(v.s)) f.sizes.push(v.s);
   }
+  for (const f of Object.values(by)) f.sizes.sort(bySize);
   return by;
 };
 async function factsOf(env, pfs) {
@@ -81,47 +90,107 @@ export async function warmFacts(env, most = 20) {
 }
 
 const priceOf = (cost, rate) => ({ cost, price: retail(cost, TIMES), ...(rate ? { lei: retailLei(cost, TIMES, rate) } : {}) });
-// A light product, of a look's row: its first colour alone, with the least and the most that colour costs
-function lightOf(row, facts, rate) {
-  const data = row.data ? JSON.parse(row.data) : {}, first = (data.colours || []).find((c) => picsOf(data, c.c).length), f = first ? facts?.[first.c || ''] : null;
+// The colour a list is narrowed by is a family of colours (looks.js), said as people say it: a dark grey is a grey.
+export const FAMILIES = ['white', 'black', 'navy', 'grey', 'cream', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+export const famOf = (cc, name) => { const f = familyOf(cc, name); return f === 'dgrey' ? 'grey' : FAMILIES.includes(f) ? f : ''; };
+// A light product, of a look's row: one colour (the first, or the first of the family asked for) with the least and
+// the most that colour costs, and every colour the look has as a "shade" for the card's dots: { c, cc, pic }.
+function lightOf(row, facts, rate, fam = '') {
+  const data = row.data ? JSON.parse(row.data) : {}, shades = (data.colours || []).map((c) => ({ c: c.c || '', cc: c.cc || facts?.[c.c || '']?.cc || '', pic: picsOf(data, c.c)[0] || '' })).filter((x) => x.pic);
+  const first = (fam && shades.find((x) => x.c && famOf(x.cc, x.c) === fam)) || shades[0], f = first ? facts?.[first.c] : null;
   if (!first || !f) return null;
-  const sizes = f.sizes.length ? f.sizes : [''];
-  const variants = sizes.map((s, n) => ({ v: 0, c: first.c || '', cc: first.cc || f.cc, s, ...priceOf(n && n === sizes.length - 1 ? f.high : f.low, rate) }));
-  return { key: keyOf(row.pf, row.design), pos: row.rank, pf: row.pf, design: row.design, col: designOf(row.design)[1], section: row.section, ...namesOf(row.title, row.design), variants, images: { [first.c || '']: picsOf(data, first.c) } };
+  const sizes = f.sizes.length ? [...f.sizes].sort(bySize) : [''];
+  const variants = sizes.map((s, n) => ({ v: 0, c: first.c, cc: first.cc || f.cc, s, ...priceOf(n && n === sizes.length - 1 ? f.high : f.low, rate) }));
+  return { key: keyOf(row.pf, row.design), pos: row.rank, pf: row.pf, design: row.design, col: designOf(row.design)[1], section: row.section, ...namesOf(row.title, row.design), variants, shades, images: { [first.c]: picsOf(data, first.c) } };
 }
 
 const FROM = `FROM looks l JOIN wares w ON w.pf = l.pf JOIN bases b ON b.pf = l.pf WHERE l.state = 'ready' AND w.sold = 1 AND b.gone = 0`;
-// One page of a list: { list: [light product], total, page, pages }. "section" is a department or a collection;
-// "design" one design; "q" words looked for in the names; "order" '' (the shop's own), 'pret-mic' or 'pret-mare'.
-export async function soldList(env, { section = '', design = '', q = '', order = '', page = 1, per = PER_PAGE } = {}) {
-  const where = [], args = [], marks = (list) => list.map(() => '?').join(',');
-  const col = designsIn(section);
-  if (col.length) { where.push(`l.design IN (${marks(col)})`); args.push(...col); } else if (section) { where.push(`w.section = ?`); args.push(section); }
-  if (design) { where.push(`l.design = ?`); args.push(isDesign(design) ? design : ''); }
-  if (q) {
-    const named = DESIGNS.filter((d) => plain(d[2]).includes(plain(q))).map((d) => d[0]);
-    where.push(`(b.title LIKE ?${named.length ? ` OR l.design IN (${marks(named)})` : ''})`); args.push(`%${String(q).replace(/[%_]/g, ' ')}%`, ...named);
+// Everything on sale, in a few words each, for lists and their filters: [{ pf, design, col, rank, section, low, title,
+// fams, sizes }] in the shop's own order. Read whole at most once a minute: a list then takes its page from it and
+// counts its filters without asking the database again.
+const indexed = new WeakMap();
+export function soldIndex(env, fresh = false) {
+  const last = indexed.get(env.DB);
+  if (!fresh && last && Date.now() - last.at < 60000) return last.index;
+  // callers that ask while it is being read share the one reading
+  const index = readIndex(env).catch((error) => { indexed.delete(env.DB); throw error; });
+  indexed.set(env.DB, { at: Date.now(), index });
+  return index;
+}
+async function readIndex(env) {
+  const [wares, looks, facts] = await Promise.all([
+    env.DB.prepare(`SELECT w.pf, w.section, b.title, b.low FROM wares w JOIN bases b ON b.pf = w.pf WHERE w.sold = 1 AND b.gone = 0`).all(),
+    env.DB.prepare(`SELECT pf, design, rank, json_extract(data, '$.colours') AS colours FROM looks WHERE state = 'ready'`).all(),
+    env.DB.prepare(`SELECT pf, data FROM ware_facts`).all()]);
+  const byPf = new Map(wares.results.map((w) => [w.pf, w])), sizes = new Map(), rows = [];
+  const sizesIn = (by) => { const all = new Set(); for (const c of Object.values(by || {})) for (const s of c.sizes || []) all.add(s); return [...all]; };
+  for (const f of facts.results) { try { sizes.set(f.pf, sizesIn(JSON.parse(f.data))); } catch { /* a row that cannot be read has no sizes */ } }
+  // a thing whose light facts were not made yet gets them now (a few dozen at most in one go; the timed job makes the rest)
+  const lack = wares.results.map((w) => w.pf).filter((pf) => !sizes.has(pf));
+  if (lack.length) for (const [pf, by] of await factsOf(env, lack)) sizes.set(pf, sizesIn(by));
+  for (const l of looks.results) {
+    const w = byPf.get(l.pf);
+    if (!w || !isDesign(l.design)) continue;
+    let fams = [];
+    try { fams = [...new Set(JSON.parse(l.colours || '[]').filter((c) => c.c).map((c) => famOf(c.cc, c.c)).filter(Boolean))]; } catch { /* no colours */ }
+    rows.push({ pf: l.pf, design: l.design, col: designOf(l.design)[1], rank: l.rank, section: w.section, low: w.low || 0, title: plain(String(w.title).split('|')[0]), fams, sizes: sizes.get(l.pf) || [] });
   }
-  const cond = where.length ? ` AND ${where.join(' AND ')}` : '';
-  const total = Number(await env.DB.prepare(`SELECT COUNT(*) AS n ${FROM}${cond}`).bind(...args).first('n')) || 0, pages = Math.max(1, Math.ceil(total / per)), at = Math.min(pages, Math.max(1, Math.floor(Number(page)) || 1));
-  const sort = order === 'pret-mic' ? 'b.low ASC, l.rank' : order === 'pret-mare' ? 'b.low DESC, l.rank' : 'l.rank';
-  const { results } = total ? await env.DB.prepare(`SELECT l.pf, l.design, l.rank, l.data, w.section, b.title ${FROM}${cond} ORDER BY ${sort} LIMIT ? OFFSET ?`).bind(...args, per, (at - 1) * per).all() : { results: [] };
-  const [facts, rate] = await Promise.all([factsOf(env, results.map((r) => r.pf)), rateNow(env)]);
-  return { list: results.map((r) => lightOf(r, facts.get(r.pf), rate)).filter(Boolean), total, page: at, pages };
+  rows.sort((a, b) => a.rank - b.rank || a.pf - b.pf);
+  return { rows };
+}
+// the light products of some of the index's rows, in the rows' order
+async function lightsOf(env, rows, fam = '') {
+  if (!rows.length) return [];
+  const [{ results }, facts, rate] = await Promise.all([
+    env.DB.prepare(`SELECT l.pf, l.design, l.rank, l.data, w.section, b.title ${FROM} AND (${rows.map(() => '(l.pf = ? AND l.design = ?)').join(' OR ')})`).bind(...rows.flatMap((r) => [r.pf, r.design])).all(),
+    factsOf(env, rows.map((r) => r.pf)), rateNow(env)]);
+  const got = new Map(results.map((r) => [keyOf(r.pf, r.design), r]));
+  return rows.map((r) => got.get(keyOf(r.pf, r.design))).filter(Boolean).map((r) => lightOf(r, facts.get(r.pf), rate, fam)).filter(Boolean);
+}
+// The sizes a list of clothes can be narrowed by: only where what is listed is worn and its sizes are few
+const sizedDept = (dep) => WORN.has(dep);
+// One page of a list: { list: [light product], total, page, pages, facets }.
+// "section" is a department or a collection (kept so for the old addresses), "col" a collection beside a department,
+// "design" one design, "colour" a family of colours, "size" a size, "q" words looked for in the names, "order" ''
+// (the shop's own), 'pret-mic' or 'pret-mare'. "facets" counts what each filter would leave, with the other filters
+// kept: { deps, cols, designs, colours, sizes }, each a Map of key → how many.
+export async function soldList(env, { section = '', col = '', design = '', colour = '', size = '', q = '', order = '', page = 1, per = PER_PAGE } = {}) {
+  const { rows } = await soldIndex(env);
+  const dep = SECTIONS.some(([k]) => k === section) ? section : '', group = col || (dep ? '' : section), own = designsIn(group), one = design ? (isDesign(design) ? design : '-') : '';
+  const words = q ? plain(q) : '', named = q ? DESIGNS.filter((d) => plain(d[2]).includes(words)).map((d) => d[0]) : [];
+  const fam = FAMILIES.includes(colour) ? colour : colour ? '-' : '';
+  const tests = { dep: (r) => !dep || r.section === dep, col: (r) => !own.length || own.includes(r.design), design: (r) => !one || r.design === one, colour: (r) => !fam || r.fams.includes(fam),
+    size: (r) => !size || r.sizes.includes(size), q: (r) => !q || r.title.includes(words) || named.includes(r.design) };
+  const pass = (r, ...skip) => Object.entries(tests).every(([k, test]) => skip.includes(k) || test(r));
+  const count = (keys, ...skip) => { const m = new Map(); for (const r of rows) if (pass(r, ...skip)) for (const k of [].concat(keys(r))) m.set(k, (m.get(k) || 0) + 1); return m; };
+  const found = rows.filter((r) => pass(r));
+  if (order === 'pret-mic') found.sort((a, b) => a.low - b.low || a.rank - b.rank); else if (order === 'pret-mare') found.sort((a, b) => b.low - a.low || a.rank - b.rank);
+  const total = found.length, pages = Math.max(1, Math.ceil(total / per)), at = Math.min(pages, Math.max(1, Math.floor(Number(page)) || 1));
+  const facets = { deps: count((r) => r.section, 'dep'), cols: count((r) => r.col, 'col', 'design'), designs: count((r) => r.design, 'design', 'col'), colours: count((r) => r.fams, 'colour'), sizes: sizedDept(dep) ? count((r) => r.sizes, 'size') : new Map() };
+  return { list: await lightsOf(env, found.slice((at - 1) * per, at * per), fam), total, page: at, pages, per, facets };
 }
 
-// What the shop has, for its menus: the departments with products, and how many products each collection has.
-// Counted at most once a minute.
-const counted = new WeakMap();
+// What the shop has, for its menus and its first page: the departments with products, how many products each
+// department, collection and design has. Made from the index, so counted at most once a minute.
 export async function soldStats(env, fresh = false) {
-  const last = counted.get(env.DB);
-  if (!fresh && last && Date.now() - last.at < 60000) return last.stats;
-  const { results } = await env.DB.prepare(`SELECT w.section, l.design, COUNT(*) AS n ${FROM} GROUP BY w.section, l.design`).all();
-  const have = new Set(results.map((r) => r.section)), cols = {};
-  for (const r of results) { const c = designOf(r.design)[1]; cols[c] = (cols[c] || 0) + Number(r.n); }
-  const stats = { sections: SECTIONS.map(([k]) => k).filter((k) => have.has(k)), cols, total: results.reduce((sum, r) => sum + Number(r.n), 0) };
-  counted.set(env.DB, { at: Date.now(), stats });
-  return stats;
+  const { rows } = await soldIndex(env, fresh), deps = {}, cols = {}, designs = {};
+  for (const r of rows) { deps[r.section] = (deps[r.section] || 0) + 1; cols[r.col] = (cols[r.col] || 0) + 1; designs[r.design] = (designs[r.design] || 0) + 1; }
+  return { sections: SECTIONS.map(([k]) => k).filter((k) => deps[k]), deps, cols, designs, total: rows.length };
+}
+// For the first page: the first product of every department (its picture stands for the department); three things for
+// the top of the page, of three kinds and three designs; and a few products to start with, no thing twice, each with
+// another of the school's designs. { depts: [{ section, n, p }], hero: [p], picks: [p] }
+const HERO = [['tricouri', 'varsity'], ['hanorace', 'motto'], ['cani', 't-bear']];
+export async function soldShowcase(env, picks = 8) {
+  const { rows } = await soldIndex(env), firstOf = new Map(), things = [];
+  for (const r of rows) { if (!firstOf.has(r.section)) firstOf.set(r.section, r); if (!things.includes(r.pf)) things.push(r.pf); }
+  const look = (pf, design) => rows.find((r) => r.pf === pf && r.design === design) || rows.find((r) => r.pf === pf);
+  const school = DESIGNS.filter((d) => d[1] === 'ibsb').map((d) => d[0]), top = things.slice(0, picks).map((pf, n) => look(pf, school[n % school.length]));
+  const hero = [];
+  for (const [section, design] of HERO) { const first = firstOf.get(section) || [...firstOf.values()].find((r) => !hero.some((h) => h.pf === r.pf)); if (first && !hero.some((h) => h.pf === first.pf)) hero.push(look(first.pf, design)); }
+  const key = (r) => keyOf(r.pf, r.design), want = [...new Map([...firstOf.values(), ...top, ...hero].map((r) => [key(r), r])).values()], lights = new Map((await lightsOf(env, want)).map((p) => [p.key, p]));
+  const stats = await soldStats(env), of = (list) => list.map((r) => lights.get(key(r))).filter(Boolean);
+  return { depts: stats.sections.map((section) => ({ section, n: stats.deps[section], p: lights.get(key(firstOf.get(section))) })).filter((x) => x.p), hero: of(hero), picks: of(top) };
 }
 
 // what a product's page says of it: its design and where it is printed, who drew it and who makes it; in English
@@ -143,7 +212,7 @@ export async function soldOne(env, key, { rate = 0, out = {}, choices = false } 
   if (!row) return null;
   const product = await catalogOne(env, row.pf), data = row.data ? JSON.parse(row.data) : {};
   const colours = (data.colours || []).filter((c) => picsOf(data, c.c).length), order = new Map(colours.map((c, n) => [c.c || '', n]));
-  const variants = (product?.variants || []).filter((v) => order.has(v.c || '')).map((v) => ({ v: v.id, c: v.c || '', cc: v.cc || '', s: v.s, ...priceOf(v.p, rate) })).sort((a, b) => order.get(a.c) - order.get(b.c));
+  const variants = (product?.variants || []).filter((v) => order.has(v.c || '')).map((v) => ({ v: v.id, c: v.c || '', cc: v.cc || '', s: v.s, ...priceOf(v.p, rate) })).sort((a, b) => order.get(a.c) - order.get(b.c) || bySize(a.s, b.s));
   if (!variants.length) return null;
   const places = row.places ? JSON.parse(row.places) : {}, back = mainPlace({ title: row.title, places }) === 'back';
   // the size guide: the partner's measures for the sizes sold; of the body only where the thing is worn

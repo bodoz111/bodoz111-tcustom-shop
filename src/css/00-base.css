@@ -1,0 +1,66 @@
+/* Tcustom. One stylesheet for the whole site, written in parts and joined by build.mjs (the order is the files' names).
+   The look: white paper, so the partner's pictures (always on white) sit in the page; navy ink; "chalk" panels;
+   gold for what should be found first; the houses in their own colours. One family, Archivo: narrow and heavy in
+   capitals for titles, like the lettering of the designs themselves, and plain, in sentence case, for everything else.
+   Text is navy or "soft" on white and chalk (both above 7:1), white on navy; gold carries navy text, never white. */
+@font-face { font-family: Archivo; src: url('/assets/fonts/archivo.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Archivo; src: url('/assets/fonts/archivo-ext.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-style: normal; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  --navy: #14213D; --navy-2: #0C1630; --soft: #4B546B; --faint: #687086;
+  --paper: #FFFFFF; --chalk: #F4F3EF; --chalk-2: #E8E6DE; --line: #DCD9D0; --line-2: #B9B6AC;
+  --gold: #F0B928; --gold-2: #F7CB52; --brick: #B23817;
+  /* the houses, as their crests have them, and a tint of each for grounds */
+  --t: #F0B928; --m: #3868B0; --d: #C83028; --t-tint: #FCF1CF; --m-tint: #E3EBF7; --d-tint: #FAE3E0;
+  --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --edge: 32px; --wrap: 1360px; --sec: 72px;
+  --r-s: 8px; --r-m: 12px; --r-l: 18px;
+}
+* { box-sizing: border-box; }
+html { background: var(--navy); -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper); color: var(--navy); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+main { flex: 1 0 auto; }
+img, svg { max-width: 100%; }
+a { color: inherit; }
+h1, h2, h3, p, ul, ol, dl, dd, figure, fieldset, legend { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.top-bar :focus-visible, .foot :focus-visible, .on-navy :focus-visible, .buybar :focus-visible { outline-color: var(--gold); }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: -9999px; top: 8px; z-index: 100; padding: 12px 16px; border-radius: var(--r-s); background: var(--paper); color: var(--navy); font-weight: 700; }
+.skip:focus { left: 8px; }
+.wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding-left: var(--edge); padding-right: var(--edge); }
+
+/* titles: narrow, heavy capitals */
+.display { font-family: var(--sans); font-stretch: 66%; font-weight: 850; letter-spacing: .004em; line-height: .96; text-transform: uppercase; }
+.u { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.u:hover { text-decoration-thickness: 2.5px; }
+.s { font-size: 14.5px; color: var(--soft); }
+.msg { font-weight: 650; color: var(--brick); }
+.msg:empty { display: none; }
+
+/* buttons: the navy one is the page's main step; gold where it stands on navy; the quiet ones for the rest */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 24px; border: 0; border-radius: var(--r-m); background: var(--navy); color: #FFFFFF; font: 700 16px/1.2 var(--sans); text-align: center; text-decoration: none; cursor: pointer; }
+.btn:hover { background: var(--navy-2); }
+.btn.gold { background: var(--gold); color: var(--navy); }
+.btn.gold:hover { background: var(--gold-2); }
+.btn.ghost { background: transparent; color: var(--navy); box-shadow: inset 0 0 0 1.5px var(--navy); }
+.btn.ghost:hover { background: var(--chalk); }
+.btn.quiet { background: var(--chalk); color: var(--navy); }
+.btn.quiet:hover { background: var(--chalk-2); }
+.btn.small { min-height: 44px; padding: 0 16px; border-radius: 10px; font-size: 14.5px; }
+.btn.big { min-height: 58px; padding: 0 30px; font-size: 17px; }
+.btn[disabled] { background: var(--chalk-2); color: var(--faint); box-shadow: none; cursor: default; }
+
+/* fields */
+input[type=text], input[type=email], input[type=search], input[type=password], input[type=tel], select, textarea { max-width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--line-2); border-radius: 10px; background-color: var(--paper); font-size: 16px; }
+input[type=text]:hover, input[type=email]:hover, input[type=tel]:hover, select:hover, textarea:hover { border-color: var(--navy); }
+textarea { min-height: 130px; padding: 12px 14px; line-height: 1.5; }
+select { -webkit-appearance: none; appearance: none; padding-right: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2314213D' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; cursor: pointer; }
+::placeholder { color: var(--faint); opacity: 1; }
+input[type=checkbox], input[type=radio] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--navy); }
+
+@media (max-width: 1000px) { :root { --edge: 20px; --sec: 44px; } }
+@media (max-width: 420px) { .btn.big { width: 100%; } }

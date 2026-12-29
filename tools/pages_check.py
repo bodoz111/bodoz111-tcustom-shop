@@ -5,7 +5,9 @@
 import sys, json
 from playwright.sync_api import sync_playwright
 BASE, ADMIN, ONLY = sys.argv[1], sys.argv[2], sys.argv[3:]
-PAGES = [('home', '/'), ('home-ro', '/ro'), ('list', '/shop/ibsb'), ('list-all', '/shop/all'), ('list-2', '/shop/all?pagina=2'), ('department', '/ro/magazin/tricouri?design=stamps'), ('houses', '/shop/houses'), ('product', '/shop/p/146-varsity'), ('product-ro', '/ro/magazin/p/71-t-bear?c=white'), ('product-flat', '/shop/p/19-varsity'), ('basket', '/shop/basket'), ('withdrawal', '/shop/withdrawal'), ('gone', '/nope')]
+PAGES = [('home', '/'), ('home-ro', '/ro'), ('list', '/shop/ibsb'), ('list-all', '/shop/all'), ('list-2', '/shop/all?pagina=2'), ('department', '/ro/magazin/tricouri?design=stamps'), ('filtered', '/shop/hoodies?culoare=navy&ordine=pret-mare'),
+         ('houses', '/shop/houses'), ('house', '/ro/magazin/transilvania'), ('search', '/shop/all?q=mug'), ('none', '/shop/all?q=zzz'), ('product', '/shop/p/146-varsity'), ('product-ro', '/ro/magazin/p/71-t-bear?c=white'), ('product-flat', '/shop/p/19-varsity'),
+         ('basket', '/shop/basket'), ('withdrawal', '/shop/withdrawal'), ('gone', '/nope')]
 PROBE = '''() => {
   const w = document.documentElement.clientWidth, out = { wider: document.documentElement.scrollWidth - w, over: [], small: [], cut: [] };
   const seen = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
@@ -13,8 +15,8 @@ PROBE = '''() => {
   for (const e of document.querySelectorAll('body *')) {
     if (!seen(e)) continue;
     const r = e.getBoundingClientRect();
-    if ((r.right > w + 1 || r.left < -1) && !e.closest('.shop-links, .scroll, .sr, .skip')) out.over.push(name(e) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
-    if (e.matches('a, button, select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), summary') && !e.closest('.sr, .skip') && (r.height < 40 || (r.width < 40 && e.matches('button, .ib, .cart'))) && !e.closest('p, .doc, .qty, .what') ) out.small.push(name(e) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    if ((r.right > w + 1 || r.left < -1) && !e.closest('.depts, .picks, .scroll, .sr, .skip, .drawer, .facets')) out.over.push(name(e) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
+    if (e.matches('a, button, select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), summary') && !e.closest('.sr, .skip') && (r.height < 40 || (r.width < 40 && e.matches('button, .ib, .cart'))) && !e.closest('p, .doc, .qty, .what, .dots') ) out.small.push(name(e) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
     if (e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible' && e.clientWidth > 1 && !e.closest('.sr')) out.cut.push(name(e));
   }
   out.over = out.over.slice(0, 6); out.small = [...new Set(out.small)].slice(0, 8); out.cut = out.cut.slice(0, 6); return out; }'''
@@ -40,12 +42,14 @@ with sync_playwright() as p:
             if errors: bad['errors'] = errors[:4]
             if failed: bad['failed'] = failed[:4]
             if broken: bad['pictures'] = broken[:4]
-            if not ('Archivo' in ''.join(fonts) and 'Fraunces' in ''.join(fonts)): bad['fonts'] = fonts
+            if 'Archivo' not in ''.join(fonts): bad['fonts'] = fonts
             report[f'{name}-{w}'] = bad or 'ok'; errors.clear(); failed.clear()
             pg.screenshot(path=f'shots/{name}-{w}.png', full_page=True)
-        if not ONLY or 'menu' in ONLY:
-            if w < 1000:
-                pg.goto(BASE + '/'); pg.click('.menu-btn'); pg.wait_for_timeout(150); report[f'menu-{w}'] = {'open': pg.locator('.top.open nav').is_visible(), 'wider': pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')}; pg.screenshot(path=f'shots/menu-{w}.png')
+        if (not ONLY or 'menu' in ONLY) and w < 1000:
+            # the phone's menu and the filters' sheet open over the page and stay inside the screen
+            pg.goto(BASE + '/'); pg.click('.menu-btn'); pg.wait_for_timeout(150); report[f'menu-{w}'] = {'open': pg.locator('#drawer .drawer-in').is_visible(), 'wider': pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')}; pg.screenshot(path=f'shots/menu-{w}.png')
+            pg.goto(BASE + '/shop/t-shirts'); pg.click('[data-facets-open]'); pg.wait_for_timeout(150); report[f'filters-{w}'] = {'open': pg.locator('.facets.open form').is_visible(), 'wider': pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')}; pg.screenshot(path=f'shots/filters-{w}.png')
+            pg.goto(BASE + '/shop/all'); pg.click('.find-btn'); pg.wait_for_timeout(150); report[f'search-{w}'] = {'open': pg.locator('.find input').is_visible(), 'wider': pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')}; pg.screenshot(path=f'shots/search-{w}.png')
         ctx.close()
     b.close()
 print(json.dumps(report, ensure_ascii=False, indent=1))

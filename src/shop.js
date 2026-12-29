@@ -1,4 +1,5 @@
-// The shop in the browser: the cart (kept in this browser), the product page's choices, the listing's filters.
+// The shop in the browser: the cart (kept in this browser) and the product page's choices. (The frame's menu and
+// search, the lists' filters and the cards' colour dots are in src/site.js.)
 (() => {
   const KEY = 'tcustom-basket';
   let memory = null; // used when the browser refuses to keep anything
@@ -15,9 +16,6 @@
   const money = (cents, lang, cur) => (cur === 'RON' ? `${figure(cents, lang, true)} lei` : lang === 'en' ? `€${figure(cents, lang, false)}` : `${figure(cents, lang, false)} €`);
   const stepped = (input, by) => { input.value = Math.min(20, Math.max(1, (parseInt(input.value, 10) || 1) + by)); };
   count();
-
-  // the listing: choosing a filter applies it
-  document.querySelectorAll('form[data-auto]').forEach((form) => { form.classList.add('js'); form.addEventListener('change', () => form.submit()); });
 
   // the product page
   const buy = document.querySelector('form[data-buy]');
@@ -112,13 +110,6 @@
 
   // the thank-you page: the order is placed, the cart is emptied
   if (document.querySelector('[data-paid]') && new URLSearchParams(location.search).get('s')) write({ ...read(), items: [] });
-
-  // The magnifier of the bar leads to the search field. A page that has the field shows it and puts the cursor in
-  // it; from any other page the link opens the list of all products, where the field waits the same way.
-  const find = document.querySelector('.top .find'), seek = document.getElementById('cauta');
-  const toField = () => setTimeout(() => { const field = seek.querySelector('input'); if (field) field.focus(); }, 0);
-  if (find && seek) find.addEventListener('click', (event) => { event.preventDefault(); location.hash = 'cauta'; toField(); });
-  if (seek && location.hash === '#cauta') toField();
 
   // the cart
   const box = document.querySelector('[data-cart]');

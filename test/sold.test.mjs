@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { prepare } from '../src/admin/db.js';
-import { designsIn, factsFrom, keyOf, lookFiles, lookPictures, parseKey, soldByKeys, soldList, soldOne, soldStats } from '../src/merch/sold.js';
+import { bySize, designsIn, factsFrom, keyOf, lookFiles, lookPictures, parseKey, soldByKeys, soldIndex, soldList, soldOne, soldShowcase, soldStats, thingOf } from '../src/merch/sold.js';
+import { listAddress, listMoved, listState } from '../src/merch/page-list.js';
 import { keep, keepCatalog } from '../src/merch/store.js';
 import { keepStock } from '../src/merch/stock.js';
 import { settle } from '../src/merch/wares.js';
@@ -69,7 +70,59 @@ test('a list is asked a page at a time: the whole shop, a department, a collecti
   assert.deepEqual([tee.variants.map((v) => v.s), tee.variants[0].price, tee.variants.at(-1).price, tee.variants[0].lei, tee.variants.at(-1).lei], [['S', 'M', 'L', '2XL'], 2590, 3090, 12900, 15900]);
   // a product with its print on the back shows its back
   assert.deepEqual((await soldList(env, { section: 'hanorace' })).list[0].images.Navy, ['/shop/picture/b692/varsity-navy-b1.jpg?v=1']);
-  assert.deepEqual(await soldStats(env, true), { sections: ['tricouri', 'hanorace', 'cani'], cols: { ibsb: 4, transilvania: 1, muntenia: 1 }, total: 6 });
+  const stats = await soldStats(env, true);
+  assert.deepEqual([stats.sections, stats.cols, stats.deps, stats.designs.varsity, stats.total], [['tricouri', 'hanorace', 'cani'], { ibsb: 4, transilvania: 1, muntenia: 1 }, { tricouri: 3, hanorace: 1, cani: 2 }, 3, 6]);
+  // a card also carries the thing's own name, its design's, and a shade for each colour the look has
+  assert.deepEqual([tee.thing.en, tee.designName, tee.shades.map((x) => x.c), tee.shades[1].pic], ['Unisex Staple T-Shirt', 'Varsity ’00', ['Navy', 'White', 'Athletic Heather'], '/shop/picture/b71/varsity-white-f1.jpg?v=1']);
+  assert.equal(thingOf('Enhanced Matte Paper Poster (cm) | Brand'), 'Enhanced Matte Paper Poster');
+});
+
+test('a list is narrowed by department, collection, design, colour and size, and counts what each choice would leave', async () => {
+  const env = await newEnv(), keys = async (asked) => (await soldList(env, asked)).list.map((p) => p.key);
+  // a department beside a collection; a colour (a family: the look must come in it); the card then shows that colour
+  assert.deepEqual(await keys({ section: 'tricouri', col: 'transilvania' }), ['71-t-bear']);
+  assert.deepEqual(await keys({ section: 'tricouri', col: 'case' }), ['71-t-bear']);
+  const white = await soldList(env, { section: 'tricouri', colour: 'white' });
+  assert.deepEqual(white.list.map((p) => [p.key, p.variants[0].c]), [['71-varsity', 'White'], ['71-stamps', 'White'], ['71-t-bear', 'White']]);
+  assert.deepEqual(await keys({ colour: 'pink' }), []);
+  assert.deepEqual(await keys({ colour: 'nonsense' }), []);
+  // a size: only where clothes are listed does the list count sizes
+  assert.deepEqual(await keys({ section: 'tricouri', size: '2XL' }), ['71-varsity', '71-stamps', '71-t-bear']);
+  assert.deepEqual(await keys({ section: 'tricouri', size: '5XL' }), []);
+  const all = await soldList(env, {}), tees = await soldList(env, { section: 'tricouri' });
+  assert.deepEqual([Object.fromEntries(all.facets.deps), Object.fromEntries(all.facets.cols), all.facets.designs.get('varsity'), all.facets.sizes.size, all.per], [{ tricouri: 3, hanorace: 1, cani: 2 }, { ibsb: 4, transilvania: 1, muntenia: 1 }, 3, 0, 24]);
+  assert.deepEqual([[...tees.facets.sizes.keys()].sort(bySize), tees.facets.colours.get('navy'), tees.facets.deps.get('cani')], [['S', 'M', 'L', '2XL'], 2, 2]);
+  // each count keeps the other filters: with a design chosen, the departments count that design alone
+  assert.deepEqual([...(await soldList(env, { design: 'm-wing' })).facets.deps], [['cani', 1]]);
+  // the first page's showcase: the first product of each department, and the first few products, no thing twice
+  const show = await soldShowcase(env, 3);
+  assert.deepEqual([show.depts.map((d) => [d.section, d.n, d.p.key]), show.picks.map((p) => p.key), show.hero.map((p) => p.key)], [[['tricouri', 3, '71-varsity'], ['hanorace', 1, '692-varsity'], ['cani', 2, '19-varsity']], ['71-varsity', '19-varsity', '692-varsity'], ['71-varsity', '692-varsity', '19-varsity']]);
+  // the index is kept for a minute; asked afresh it sees what changed
+  await env.DB.prepare(`UPDATE wares SET sold = 0 WHERE pf = 19`).run();
+  assert.equal((await soldIndex(env)).rows.length, 6);
+  assert.equal((await soldIndex(env, true)).rows.length, 4);
+});
+
+test('sizes stand in the order people read them, whatever order the partner gives', () => {
+  assert.deepEqual(['2XL', '3XL', '4XL', '5XL', 'L', 'M', 'S', 'XL', 'XS'].sort(bySize), ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL']);
+  assert.deepEqual(['12-14Y', '3-4Y', '9-11Y', '5-6Y', '18-24M', '6-12M'].sort(bySize), ['6-12M', '18-24M', '3-4Y', '5-6Y', '9-11Y', '12-14Y']);
+  assert.deepEqual(['20 oz', '11 oz', '15 oz'].sort(bySize), ['11 oz', '15 oz', '20 oz']);
+  assert.deepEqual(['iPhone 15 Pro', 'iPhone 13', 'iPhone 15', 'iPhone 14'].sort(bySize), ['iPhone 13', 'iPhone 14', 'iPhone 15', 'iPhone 15 Pro']);
+  assert.deepEqual(Object.values(factsFrom({ variants: [{ c: 'Navy', cc: '#212642', s: '2XL', p: 1250 }, { c: 'Navy', cc: '#212642', s: 'L', p: 1046 }, { c: 'Navy', cc: '#212642', s: 'S', p: 1046 }] }))[0].sizes, ['S', 'L', '2XL']);
+});
+
+test('a list has one tidy address: the department in the path, else the collection; the filters’ form is sent on to it', () => {
+  const state = (section, query) => listState(section, new URLSearchParams(query));
+  assert.deepEqual(state('hanorace', 'design=stamps&culoare=navy&pagina=3'), { dep: 'hanorace', col: 'ibsb', design: 'stamps', colour: 'navy', size: '', q: '', order: '', page: 3 });
+  assert.deepEqual(state('', 'dep=tricouri&design=c:transilvania&ordine=pret-mic&culoare=mov'), { dep: 'tricouri', col: 'transilvania', design: '', colour: '', size: '', q: '', order: 'pret-mic', page: 1 });
+  assert.equal(listAddress('en', state('', 'dep=tricouri&design=c:transilvania&ordine=pret-mic')), '/shop/t-shirts?col=transilvania&ordine=pret-mic');
+  assert.equal(listAddress('ro', state('', 'design=t-bear')), '/ro/magazin/transilvania?design=t-bear');
+  assert.equal(listAddress('en', state('ibsb', ''), { design: 'varsity' }), '/shop/ibsb?design=varsity');
+  assert.equal(listAddress('en', state('hanorace', 'design=stamps&pagina=3'), { colour: 'white' }), '/shop/hoodies?design=stamps&culoare=white');
+  assert.equal(listAddress('en', state('hanorace', 'design=stamps'), { page: 2 }), '/shop/hoodies?design=stamps&pagina=2');
+  assert.equal(listAddress('en', state('', 'q=mug')), '/shop/all?q=mug');
+  const moved = (path, section, query) => listMoved('en', path, new URLSearchParams(query), state(section, query));
+  assert.deepEqual([moved('/shop/all', '', 'dep=tricouri'), moved('/shop/all', '', 'design=varsity'), moved('/shop/all', '', 'design=c:ibsb'), moved('/shop/ibsb', 'ibsb', 'design=varsity'), moved('/shop/hoodies', 'hanorace', 'col=ibsb'), moved('/shop/all', '', 'q=mug&pagina=2')], [true, true, true, false, false, false]);
 });
 
 test('a product is put together whole for its page: the look’s colours in all their sizes, the guide, the words, its other designs', async () => {
@@ -115,13 +168,22 @@ test('the shop’s pages show the products: lists with their pages, a product wi
   // nobody without the door's leave sees a product
   assert.doesNotMatch(await (await worker.fetch(new Request(`${site}/shop/all`), env, {})).text(), /Varsity/);
   const all = await text('/shop/all');
-  assert.match(all, /href="\/shop\/p\/71-varsity"/); assert.match(all, /Varsity ’00 · Unisex Staple T-Shirt/); assert.match(all, /from 129 lei/); assert.match(all, /6 products/);
-  assert.match(all, /href="\/shop\/t-shirts"/); assert.match(all, /href="\/shop\/mugs"/); assert.doesNotMatch(all, /href="\/shop\/caps"/);
-  assert.match(all, /<option value="t-bear">Bear Minimum<\/option>/);
+  // a card: the picture's link to the product in its first colour, the design's label, the thing's name, the price, the colours' dots
+  assert.match(all, /href="\/shop\/p\/71-varsity\?c=navy"/); assert.match(all, /<span class="tag">.*?<span>Varsity ’00<\/span><\/span>/); assert.match(all, /<strong>Unisex Staple T-Shirt<\/strong>/); assert.match(all, /from 129 lei/); assert.match(all, /6 products/);
+  assert.match(all, /class="dot" href="\/shop\/p\/71-varsity\?c=white" title="White"/);
+  // the filters: the departments that have products, every design with how many it has
+  assert.match(all, /name="dep" value="tricouri">/); assert.match(all, /name="dep" value="cani">/); assert.doesNotMatch(all, /name="dep" value="sepci"/);
+  assert.match(all, /name="design" value="t-bear">.*?<span>Bear Minimum<\/span><small>1<\/small>/);
   const tees = await text('/shop/t-shirts?design=stamps');
-  assert.match(tees, /71-stamps/); assert.doesNotMatch(tees, /71-varsity"/); assert.match(tees, /1 product</);
+  assert.match(tees, /71-stamps/); assert.doesNotMatch(tees, /p\/71-varsity/); assert.match(tees, /1 product</); assert.match(tees, /name="design" value="stamps" checked>/); assert.match(tees, /aria-label="Remove the filter: Border Stamps"/);
   const houses = await text('/ro/magazin/case');
-  assert.match(houses, /\/ro\/magazin\/p\/71-t-bear/); assert.match(houses, /2 produse/); assert.doesNotMatch(houses, /<option value="varsity">/);
+  assert.match(houses, /\/ro\/magazin\/p\/71-t-bear/); assert.match(houses, /2 produse/); assert.match(houses, /name="design" value="c:case" checked>/); assert.match(houses, /href="\/ro\/magazin\/transilvania"/);
+  // the form's own address, and an old one, are sent on to the list's tidy address
+  const sent = await get('/shop/all?dep=tricouri&design=c%3Atransilvania&culoare=white');
+  assert.deepEqual([sent.status, sent.headers.get('location')], [302, `${site}/shop/t-shirts?col=transilvania&culoare=white`]);
+  assert.equal((await get('/shop/all?design=varsity')).headers.get('location'), `${site}/shop/ibsb?design=varsity`);
+  // a colour asked for shows on the card: its picture and its link
+  assert.match(await text('/shop/t-shirts?culoare=white'), /class="shot" href="\/shop\/p\/71-varsity\?c=white"[^>]*><img class="ph" src="\/shop\/picture\/b71\/varsity-white-f1\.jpg/);
   // a page of the first page's size holds everything here; a search that finds nothing says so
   assert.match(await text('/shop/all?q=zzz'), /No product matches/);
   const home = await text('/shop');

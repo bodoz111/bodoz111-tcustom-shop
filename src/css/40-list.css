@@ -1,0 +1,112 @@
+/* ---- a list of products (src/merch/page-list.js): its head, the filters on the left, the products ---- */
+.lst { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; padding-bottom: var(--sec); }
+.lst-head { padding: 6px 0 22px; }
+.lst-head h1 { font-size: clamp(36px, 4.4vw, 58px); }
+/* a collection's head: its crest and what it is, then its designs to pick from, on a band of its own ground */
+.lst-head.col { display: flex; flex-direction: column; gap: 22px; margin: 4px 0 26px; padding: 28px; border-radius: var(--r-l); background: var(--chalk); }
+.lst-head.col-transilvania { background: var(--t-tint); }
+.lst-head.col-muntenia { background: var(--m-tint); }
+.lst-head.col-dobrogea { background: var(--d-tint); }
+.lst-head.col .art:not(.on-navy) { background: var(--paper); }
+.lst-title { display: flex; align-items: center; gap: 20px; }
+.lst-crest { flex: none; width: 84px; height: 88px; object-fit: contain; }
+.lst-title p { max-width: 40em; margin-top: 8px; font-size: 17px; color: var(--soft); }
+.lst-head.col .picks { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.lst-head.col-ibsb .picks { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+/* the three houses, each a block of its colour */
+.houses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.house { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 22px; border-radius: var(--r-m); color: #FFFFFF; }
+.house img { width: 68px; height: 71px; object-fit: contain; margin-bottom: 8px; }
+.house strong { font-size: 30px; }
+.house span { font-size: 15px; font-weight: 600; }
+.house-transilvania { background: var(--t); color: var(--navy); }
+.house-muntenia { background: var(--m); }
+.house-dobrogea { background: var(--d); }
+.house:hover strong { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+
+.lst-cols { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 40px; align-items: start; }
+/* the filters: one form; each group a list of choices with how many products it leaves */
+.facets form { display: flex; flex-direction: column; gap: 26px; }
+.facets-top, .facets-go { display: none; }
+.facet { display: flex; flex-direction: column; min-width: 0; }
+.facet legend { width: 100%; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1.5px solid var(--navy); font-size: 15px; font-weight: 700; }
+.fopt { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px; margin: 0 -8px; border-radius: var(--r-s); font-size: 15px; line-height: 1.25; cursor: pointer; }
+.fopt:hover { background: var(--chalk); }
+.fopt input { position: absolute; opacity: 0; pointer-events: none; }
+.fopt:has(input:focus-visible) { outline: 3px solid var(--navy); outline-offset: 1px; }
+.fopt > span { flex: 1; min-width: 0; }
+.fopt small { flex: none; font-size: 13px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.fopt.on { background: var(--navy); color: #FFFFFF; font-weight: 600; }
+.fopt.on small { color: #C9CEDA; }
+.facet.designs .facet-scroll { display: flex; flex-direction: column; max-height: 392px; margin: 0 -8px; padding: 0 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.facet-col { display: flex; flex-direction: column; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.facet-col .fopt:first-child { font-weight: 700; }
+.facet-col .fopt .art { flex: none; width: 34px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(20, 33, 61, .08); }
+.facet-col .fopt .crest { width: 24px; height: 24px; }
+.fopt .crests { flex: none; display: inline-flex; gap: 1px; }
+.fopt .crests .crest { width: 18px; height: 18px; }
+.sw { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(20, 33, 61, .3); }
+.fopt.on .sw { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7); }
+.facet-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.facet-chips .fopt { justify-content: center; min-width: 46px; min-height: 40px; margin: 0; padding: 4px 12px; box-shadow: inset 0 0 0 1.5px var(--line-2); font-size: 14.5px; font-weight: 600; }
+.facet-chips .fopt.on { box-shadow: none; }
+.facet-chips .fopt > span { flex: none; }
+
+/* above the products: how many, what narrows them, the order */
+.lst-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; scroll-margin-top: 12px; }
+.lst-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: 48px; }
+.lst-open { display: none; }
+.lst-open b { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--navy); color: #FFFFFF; font-size: 12.5px; }
+.lst-n { font-size: 16px; font-weight: 600; }
+.lst-sort { display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: 15px; color: var(--soft); }
+.lst-sort select { min-height: 44px; font-size: 15px; font-weight: 600; color: var(--navy); }
+.fchips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: -4px; }
+.fchip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 14px; border-radius: 20px; background: var(--navy); color: #FFFFFF; font-size: 14.5px; font-weight: 600; }
+.fchip:hover { background: var(--navy-2); }
+.fchips .u { margin-left: 6px; font-size: 14.5px; }
+.lst-none { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 28px 0; }
+.lst-range { margin-top: 20px; text-align: center; font-size: 14.5px; color: var(--soft); }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.lst-range + .pager { margin-top: -4px; }
+.pg { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: var(--r-s); font-size: 15.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+a.pg:hover { background: var(--chalk); }
+.pg.on { background: var(--navy); color: #FFFFFF; }
+.pg.step { padding: 0 14px; }
+.pager .gap { min-width: 20px; text-align: center; color: var(--faint); }
+
+@media (max-width: 1000px) {
+  .lst-head { padding-bottom: 12px; }
+  .lst-head.col { gap: 16px; margin-bottom: 14px; padding: 18px; }
+  .lst-title { gap: 14px; }
+  .lst-crest { width: 56px; height: 59px; }
+  .lst-title p { font-size: 15.5px; }
+  /* the designs to pick from: one row, pushed sideways */
+  .lst-head.col .picks, .lst-head.col-ibsb .picks { display: flex; gap: 10px; margin: 0 -18px; padding: 3px 18px; overflow-x: auto; scrollbar-width: none; }
+  .lst-head.col .picks::-webkit-scrollbar { display: none; }
+  .lst-head.col .pick { flex: none; width: 104px; }
+  .houses { gap: 10px; }
+  .house { padding: 14px 12px; }
+  .house img { width: 48px; height: 50px; }
+  .house strong { font-size: 19px; overflow-wrap: anywhere; }
+  .house span { font-size: 13.5px; }
+  .lst-cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  /* the filters wait behind their button and open over the page */
+  .facets { display: none; position: fixed; inset: 0; z-index: 70; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); }
+  .facets:target, .facets.open { display: block; }
+  .facets form { gap: 22px; padding: 0 var(--edge) 96px; }
+  .facets-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; min-height: 60px; margin: 0 calc(-1 * var(--edge)); padding: 0 8px 0 var(--edge); border-bottom: 1px solid var(--line); background: var(--paper); font-size: 18px; }
+  .facets-top .ib { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+  .facets-go { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: block; padding: 10px var(--edge) calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--paper); }
+  .facets-go .btn { width: 100%; }
+  .fopt { min-height: 46px; font-size: 16px; }
+  .facet.designs .facet-scroll { max-height: none; overflow: visible; }
+  .lst-open { display: inline-flex; }
+  .lst-bar { gap: 8px 12px; }
+  .lst-n { order: 3; flex: 1 1 100%; font-size: 15px; color: var(--soft); font-weight: 500; }
+  .lst-sort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lst-sort select { max-width: 190px; }
+  .pg.step span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pg.step { padding: 0 10px; }
+}
+@media (max-width: 480px) { .pg.near { display: none; } }
+@media (max-width: 380px) { .houses { grid-template-columns: minmax(0, 1fr); } .house { flex-direction: row; align-items: center; gap: 12px; } .house img { margin: 0; } .house span { margin-left: auto; } }

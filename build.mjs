@@ -5,15 +5,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CREAM, NAVY, icon, logo } from './src/brand.js';
-import { COLLECTIONS, FRAME, LANGS, PAGES, PATH, SELLER, WITHDRAW, langSwitch } from './src/merch/words.js';
+import { SECTIONS } from './src/merch/range.js';
+import { COLLECTIONS, FRAME, HOUSES, LANGS, PAGES, PATH, SELLER, WITHDRAW, langSwitch } from './src/merch/words.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const OUT = process.env.OUT_DIR ? path.resolve(process.env.OUT_DIR) : path.join(ROOT, 'dist');
 const DOMAIN = 'https://tcustom.shop';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// The stylesheet is written in parts (src/css/*.css, joined in the order of their names): the frame, what the shop's
+// pages share, then each kind of page.
+const CSS = fs.readdirSync(path.join(ROOT, 'src', 'css')).filter((f) => f.endsWith('.css')).sort().map((f) => fs.readFileSync(path.join(ROOT, 'src', 'css', f), 'utf8')).join('\n');
 // The stylesheet and the scripts carry a stamp of their content in their address, so a page never pairs with an older
 // copy that a browser kept.
-const stamped = (f) => `/assets/${f}?v=${crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'src', f))).digest('hex').slice(0, 8)}`;
+const stamp = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 8);
+const stamped = (f) => `/assets/${f}?v=${f === 'site.css' ? stamp(CSS) : stamp(fs.readFileSync(path.join(ROOT, 'src', f)))}`;
 const write = (to, text) => { const at = path.join(OUT, to.endsWith('/') ? `${to}index.html` : to); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, text); };
 const collection = (key, lang) => COLLECTIONS.find(([k]) => k === key)[lang === 'ro' ? 1 : 2];
 
@@ -39,35 +44,58 @@ ${LANGS.filter((l) => paths[l]).map((l) => `<link rel="alternate" hreflang="${l}
 <meta property="og:image" content="${DOMAIN}/assets/img/og.png">
 <meta property="og:type" content="website">
 <link rel="preload" href="/assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${stamped('site.css')}">
 </head>`;
 }
 
-// The bar: the logo, the collections, the language and the basket, over the rugby stripe. On phones the menu folds
-// behind its button (src/site.js) and takes the language switch with it.
-function header(lang, paths) {
-  const f = FRAME[lang], p = PATH[lang];
+const crest = (key, size = 24) => `<img class="crest" src="/assets/img/c-${key}.webp" alt="" width="${size}" height="${size}">`;
+// The bar: the logo, the collections, the search, the language and the basket, over the rugby stripe; under it the
+// departments, one row of plain names. Every link that leads to a list carries data-nav="<key>": the Worker marks the
+// one the page stands in. On phones the collections and the departments also wait in the menu behind its button
+// (src/site.js), with the language switch, and the departments' row can be pushed sideways.
+// "q" is what the search field holds: the Worker's mark on a page of the shop, nothing on a page of text.
+function header(lang, paths, q = '') {
+  const f = FRAME[lang], p = PATH[lang], pg = PAGES[lang];
   const langs = (inMenu) => (typeof paths === 'string' ? `%%LANGS${inMenu ? '_IN' : ''}%%` : langSwitch(lang, paths, LANGS.filter((l) => paths[l]), inMenu));
+  const depts = [['toate', p.all], ...SECTIONS.map(([k]) => [k, p.section(k)])];
   return `<a class="skip" href="#main">${f.skip}</a>
 <header class="top">
+<div class="top-bar">
 <div class="wrap top-in">
+<button class="ib menu-btn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="${f.openMenu}">${icon('menu', 24)}</button>
 <a class="logo" href="${p.home}" aria-label="${f.home}">${logo(CREAM, NAVY)}</a>
-<nav id="menu" aria-label="${f.menu}">
-<a href="${p.section('ibsb')}">${collection('ibsb', lang)}</a>
-<a href="${p.section('case')}">${collection('case', lang)}</a>
-<a href="${p.all}">${f.everything}</a>
-<a href="${p.home}#causes">${f.causes}</a>
-${langs(true)}
+<nav class="top-nav" aria-label="${f.collections}">
+<a href="${p.section('ibsb')}" data-nav="ibsb">${collection('ibsb', lang)}</a>
+<details class="drop"><summary data-nav="case">${collection('case', lang)}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary>
+<div class="drop-list">${HOUSES.map((k) => `<a href="${p.section(k)}" data-nav="${k}">${crest(k, 28)}${collection(k, lang)}</a>`).join('')}<a class="all" href="${p.section('case')}">${f.allHouses}</a></div></details>
+<a href="${p.home}#causes">${f.tenth}</a>
 </nav>
+<form class="find" id="cauta" action="${p.all}" role="search"><label class="sr" for="q">${f.find}</label><input id="q" type="search" name="q" value="${q}" placeholder="${f.findHint}" maxlength="60" autocomplete="off" enterkeyhint="search"><button aria-label="${f.findGo}">${icon('find', 20)}</button></form>
 <div class="top-end">
 ${langs(false)}
-<a class="ib find" href="${p.all}#cauta" aria-label="${f.find}">${icon('find')}</a>
-<a class="cart" href="${p.cart}">${icon('cart', 18)}<span>${f.basket}</span><span class="cart-n" data-cart-count hidden>0</span></a>
-<button class="ib menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="${f.openMenu}">${icon('menu', 24)}</button>
+<button class="ib find-btn" type="button" aria-expanded="false" aria-controls="cauta" aria-label="${f.find}">${icon('find', 22)}</button>
+<a class="cart" href="${p.cart}">${icon('cart', 20)}<span>${f.basket}</span><span class="cart-n" data-cart-count hidden>0</span></a>
+</div>
 </div>
 </div>
 <div class="stripe" aria-hidden="true"></div>
+<nav class="depts" aria-label="${f.products}"><div class="wrap">${depts.map(([k, to]) => `<a href="${to}" data-nav="${k}">${f.nav[k]}</a>`).join('')}</div></nav>
+<div class="drawer" id="drawer" hidden>
+<div class="drawer-in" role="dialog" aria-modal="true" aria-label="${f.menu}">
+<div class="drawer-top"><strong>${f.menu}</strong><button class="ib drawer-x" type="button" aria-label="${f.closeMenu}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<p>${f.collections}</p>
+<a href="${p.section('ibsb')}" data-nav="ibsb">${crest('ibsb', 28)}${collection('ibsb', lang)}</a>
+${HOUSES.map((k) => `<a href="${p.section(k)}" data-nav="${k}">${crest(k, 28)}${collection(k, lang)}</a>`).join('\n')}
+<p>${f.products}</p>
+${depts.map(([k, to]) => `<a href="${to}" data-nav="${k}">${f.nav[k]}</a>`).join('\n')}
+<p>${f.cols[1]}</p>
+<a href="${p.home}#causes">${f.tenth}</a>
+<a href="${pg.delivery}">${f.pages.delivery}</a>
+<a href="${pg.returns}">${f.pages.returns}</a>
+<a href="${pg.contact}">${f.pages.contact}</a>
+${langs(true)}
+</div>
+</div>
 </header>`;
 }
 
@@ -76,12 +104,13 @@ function footer(lang) {
   return `<footer class="foot">
 <div class="wrap foot-in">
 <div class="foot-brand">${logo(CREAM, NAVY)}<p>${f.tagline}</p></div>
-<nav aria-label="${f.cols[0]}"><h2>${f.cols[0]}</h2>${link(p.section('ibsb'), collection('ibsb', lang))}${link(p.section('case'), collection('case', lang))}${link(p.all, f.everything)}${link(`${p.home}#causes`, f.causes)}</nav>
+<nav aria-label="${f.collections}"><h2>${f.collections}</h2>${link(p.section('ibsb'), collection('ibsb', lang))}${HOUSES.map((k) => link(p.section(k), collection(k, lang))).join('')}${link(`${p.home}#causes`, f.tenth)}</nav>
+<nav class="two" aria-label="${f.products}"><h2>${f.products}</h2>${link(p.all, f.nav.toate)}${SECTIONS.map(([k]) => link(p.section(k), f.nav[k])).join('')}</nav>
 <nav aria-label="${f.cols[1]}"><h2>${f.cols[1]}</h2>${['delivery', 'returns'].map((k) => link(pg[k], f.pages[k])).join('')}${link(WITHDRAW[lang], f.withdraw)}${['warranty', 'contact'].map((k) => link(pg[k], f.pages[k])).join('')}</nav>
 <nav aria-label="${f.cols[2]}"><h2>${f.cols[2]}</h2>${['terms', 'privacy', 'cookies'].map((k) => link(pg[k], f.pages[k])).join('')}</nav>
 <div class="foot-end">
 <div class="marks"><a class="sal" href="https://reclamatiisal.anpc.ro/" rel="noopener"><img src="/assets/img/anpc-sal-250x50.png" alt="${f.sal}" width="250" height="50" loading="lazy"></a><a href="https://anpc.ro/" rel="noopener">${f.anpc}</a></div>
-<p>© ${new Date().getFullYear()} Tcustom · ${f.sold} ${SELLER.name} · ${SELLER[lang][0]}</p>
+<p>© ${new Date().getFullYear()} Tcustom. ${f.sold} ${SELLER.name}, ${SELLER[lang][0]}.</p>
 </div>
 </div>
 </footer>
@@ -104,7 +133,7 @@ ${footer(lang)}`;
 // footer around marks the Worker fills in. Kept as text files, so nothing rewrites their addresses.
 const shopFrame = (lang) => `${head(lang, '%%TITLE%%', '%%DESC%%', '%%ALT%%')}
 <body>
-${header(lang, '%%LANGS%%')}
+${header(lang, '%%LANGS%%', '%%Q%%')}
 <main id="main" class="shop">
 %%MAIN%%
 </main>
@@ -112,7 +141,8 @@ ${footer(lang)}`.replace('</head>', '%%HEAD%%</head>').replace('</body>', `<scri
 
 fs.rmSync(OUT, { recursive: true, force: true });
 for (const lang of LANGS) { write(`shell/${lang}.txt`, shopFrame(lang)); write(`shell/${lang}-plain.txt`, shopFrame(lang)); }
-for (const f of ['site.css', 'site.js', 'vizite.js', 'shop.js', 'intrare.js', 'tipar.js']) { fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true }); fs.copyFileSync(path.join(ROOT, 'src', f), path.join(OUT, 'assets', f)); }
+write('assets/site.css', CSS);
+for (const f of ['site.js', 'vizite.js', 'shop.js', 'intrare.js', 'tipar.js']) fs.copyFileSync(path.join(ROOT, 'src', f), path.join(OUT, 'assets', f));
 // the door's script is asked for before anyone is let in: it stands at an address of its own (src/gate.js)
 fs.copyFileSync(path.join(ROOT, 'src', 'door.js'), path.join(OUT, 'door.js'));
 // assets/merch holds the print files: the maker fetches them from their public address

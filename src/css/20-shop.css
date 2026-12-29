@@ -1,0 +1,95 @@
+/* ---- what the shop's pages share (src/merch/parts.js) ---- */
+.shop a { text-decoration: none; }
+.shop a.u, .shop .doc a { text-decoration: underline; }
+/* a link that stands alone is as tall as a finger */
+.acts .u, .block-head .u, .cart-lines > .u, .give-text .u, .guide-link, .fchips .u { display: inline-flex; align-items: center; min-height: 44px; }
+.shop-note { padding: 7px var(--edge); background: var(--t-tint); color: var(--navy); font-size: 13.5px; font-weight: 600; text-align: center; }
+.shop-lead { max-width: 36em; font-size: 18px; color: var(--soft); }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.trail { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; color: var(--faint); font-size: 14px; }
+.trail a { display: inline-flex; align-items: center; min-height: 44px; }
+.trail a:hover { color: var(--navy); text-decoration: underline; text-underline-offset: 4px; }
+.trail span[aria-current] { color: var(--soft); }
+
+/* a picture: the partner's photographs stand on white, so they are laid on a chalk panel and take its tone */
+.ph { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: contain; }
+.ph.none { background: var(--chalk); }
+.shot { position: relative; display: block; border-radius: var(--r-l); background: var(--chalk); overflow: hidden; }
+.shot img.ph { mix-blend-mode: multiply; }
+
+/* A design's label: its collection's crest and its name, like the label sewn in a collar. The one mark every card
+   and every product page carries. */
+.tag { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 3px 9px 3px 6px; border-radius: 7px; background: var(--paper); color: var(--navy); box-shadow: 0 0 0 1px rgba(20, 33, 61, .1), 0 1px 2px rgba(20, 33, 61, .08); font-size: 12px; font-stretch: 76%; font-weight: 750; letter-spacing: .035em; line-height: 1.15; text-transform: uppercase; }
+.tag .crest { width: 16px; height: 16px; }
+.tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A design's thumbnail: its art on a tile in its collection's ground */
+.art { position: relative; display: block; aspect-ratio: 1 / 1; border-radius: var(--r-m); background: var(--chalk); overflow: hidden; }
+.art img { position: absolute; left: 11%; top: 11%; width: 78%; height: 78%; object-fit: contain; }
+.art-transilvania { background: var(--t-tint); }
+.art-muntenia { background: var(--m-tint); }
+.art-dobrogea { background: var(--d-tint); }
+.art.on-navy { background: var(--navy); }
+/* ... and a row of them to pick a design from: the art, its name under it */
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; }
+.pick { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 1.25; }
+.pick .art { box-shadow: 0 0 0 0 var(--navy); transition: box-shadow .12s; }
+.pick:hover .art { box-shadow: 0 0 0 2px var(--line-2); }
+.pick.on .art { box-shadow: 0 0 0 3px var(--navy); }
+.pick.on > span:last-child::after { content: ' ✓'; }
+
+/* A product's card: picture with the design's label and the colours' dots, then the thing's name and the price */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 24px; }
+.grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card-top { position: relative; }
+.card-top .tag { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 20px); pointer-events: none; }
+.card .shot img.ph { transition: transform .2s ease; }
+.card:hover .shot img.ph { transform: scale(1.03); }
+.dots { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 2px; }
+.dot { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; }
+.dot::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(20, 33, 61, .28); }
+.dot.on::before { box-shadow: inset 0 0 0 1px rgba(20, 33, 61, .28), 0 0 0 2px var(--chalk), 0 0 0 3.5px var(--navy); }
+.card-text { display: flex; flex-direction: column; gap: 3px; padding: 0 2px; }
+.card-text strong { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.card:hover .card-text strong { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.card-price { font-size: 16px; font-weight: 700; }
+
+/* how many pieces: on a product's page and on each line of the basket */
+.qty { display: inline-flex; align-items: center; border: 1.5px solid var(--line-2); border-radius: var(--r-s); }
+.qty button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; font-size: 20px; font-weight: 600; cursor: pointer; }
+.qty button:hover { background: var(--chalk); }
+.qty input { width: 36px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 16px; font-weight: 650; text-align: center; }
+
+/* blocks of a page: a title, sometimes a line and a link beside it */
+.block { display: flex; flex-direction: column; gap: 28px; padding-top: var(--sec); padding-bottom: var(--sec); }
+.block h2 { font-size: clamp(30px, 3.6vw, 46px); }
+.block-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; }
+.block-head p { max-width: 34em; margin-top: 10px; font-size: 17px; color: var(--soft); }
+.band.chalk { background: var(--chalk); }
+.band.chalk .art:not([class*='art-t']):not([class*='art-m']):not([class*='art-d']):not(.on-navy) { background: var(--paper); }
+
+/* the four facts a buyer looks for: under a product's button, and as the last block of every page of the shop */
+.trust { display: flex; flex-direction: column; gap: 12px; font-size: 14.5px; line-height: 1.45; color: var(--soft); }
+.trust li { display: flex; align-items: flex-start; gap: 12px; }
+.trust svg { flex: none; margin-top: 1px; color: var(--navy); }
+.trust b { display: block; margin-bottom: 1px; color: var(--navy); font-size: 15px; font-weight: 700; }
+.trust-band { border-top: 1px solid var(--line); }
+.trust-band .wrap { padding-top: 36px; padding-bottom: 40px; }
+.trust.wide { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 32px; }
+
+@media (min-width: 1500px) { .lst .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1000px) {
+  .grid, .grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
+  .card { gap: 9px; }
+  .card-top .tag { left: 7px; top: 7px; max-width: calc(100% - 14px); font-size: 11px; }
+  .dots { left: 3px; bottom: 3px; gap: 0; }
+  .card-text strong, .card-price { font-size: 15px; }
+  .block { gap: 20px; }
+  .block-head p { font-size: 16px; }
+  .picks { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .pick { font-size: 13.5px; }
+  .trust.wide { grid-template-columns: minmax(0, 1fr); }
+  .trust-band .wrap { padding-top: 26px; padding-bottom: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .card .shot img.ph, .pick .art { transition: none; } .card:hover .shot img.ph { transform: none; } }

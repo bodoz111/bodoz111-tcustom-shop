@@ -1,0 +1,59 @@
+/* ---- the basket ---- */
+.cart-cols { display: grid; grid-template-columns: 1.45fr 1fr; gap: 64px; align-items: start; }
+.cart-lines { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; min-width: 0; }
+.cart-lines ul { width: 100%; }
+.cart-lines li { display: grid; grid-template-columns: 108px minmax(0, 1fr) auto auto; gap: 14px 22px; align-items: center; padding: 18px 0; border-top: 1px solid var(--line); }
+.cart-lines li:last-child { border-bottom: 1px solid var(--line); }
+.cart-lines .ph { border-radius: var(--r-m); background: var(--chalk); }
+.cart-lines .what { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.cart-lines .what a { padding: 5px 0; font-size: 21px; font-weight: 700; line-height: 1.15; }
+.cart-lines .what a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.cart-lines .what span { font-size: 14px; color: var(--soft); }
+.cart-lines .what button { min-height: 44px; padding: 0; border: 0; background: none; font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cart-lines li > strong { min-width: 5em; font-size: 19px; font-weight: 650; text-align: right; white-space: nowrap; }
+.cart-lines s { font-weight: 400; color: var(--soft); }
+.cart-sum { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 30px; border-top: 6px solid var(--navy); border-radius: 8px; background: var(--chalk); }
+.cart-sum h2 { font-size: 24px; font-weight: 750; line-height: 1.15; }
+.cart-sum label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 650; }
+.cart-sum label.check { flex-direction: row; align-items: center; gap: 10px; min-height: 44px; font-size: 15.5px; font-weight: 400; cursor: pointer; }
+.cart-sum label.check.sure { align-items: flex-start; overflow-wrap: anywhere; }
+.cart-sum label.check.sure input { margin-top: 2px; }
+.cart-sum .firm { display: flex; flex-direction: column; gap: 12px; }
+.cart-sum dl { display: flex; flex-direction: column; gap: 10px; }
+.cart-sum dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.cart-sum dt span { display: block; font-size: 13.5px; color: var(--soft); }
+.cart-sum dd { text-align: right; white-space: nowrap; font-weight: 650; }
+.cart-sum .g { font-weight: 400; color: var(--soft); }
+.cart-sum .code { display: flex; flex-direction: column; gap: 6px; }
+.cart-sum .code > label { font-size: 14px; font-weight: 650; }
+.cart-sum .code-row { display: flex; gap: 8px; }
+.cart-sum .code-row input { flex: 1 1 auto; min-width: 0; text-transform: uppercase; }
+.cart-sum .code-row .btn { flex: none; min-height: 48px; }
+.cart-sum .code-on { font-size: 15px; }
+.cart-sum .code-on button { padding: 0; border: 0; background: none; cursor: pointer; }
+.cart-sum .tot { align-items: baseline; padding-top: 14px; border-top: 1px solid var(--line); font-weight: 650; }
+.cart-sum .tot strong { font-size: 24px; font-weight: 650; }
+.cart-sum .s { font-size: 13.5px; }
+/* where the 10% goes: one of the causes, chosen in the basket */
+.cause { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.cause legend { font-size: 24px; font-weight: 750; line-height: 1.15; }
+.cause > p { margin: 8px 0 4px; font-size: 15px; color: var(--soft); }
+.cause > p strong { color: var(--navy); }
+.cause label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border: 1.5px solid var(--line); border-radius: var(--r-m); cursor: pointer; }
+.cause label:has(input:checked) { border-color: var(--navy); }
+[data-cart][aria-busy=true] { opacity: .6; }
+
+@media (max-width: 1000px) {
+  /* the page's button gives way to a bar that stays at the bottom of the screen, with the price */
+  .cart-lines li { grid-template-columns: 84px minmax(0, 1fr) auto; gap: 10px 14px; }
+  .cart-lines li > .qty { grid-column: 2; justify-self: start; }
+  .cart-lines li > strong { grid-column: 3; grid-row: 2; align-self: center; min-width: 0; }
+  .cart-lines .what { grid-column: 2 / -1; }
+  .cart-lines .what a { font-size: 18px; }
+  .cart-sum { padding: 22px; }
+  .cart-sum > .btn[data-pay] { display: none; }
+}
+@media (max-width: 360px) {
+  /* on the narrowest screens the quantity stands under the picture, so that the price keeps its room */
+  .cart-lines li > .qty { grid-column: 1 / 3; }
+}

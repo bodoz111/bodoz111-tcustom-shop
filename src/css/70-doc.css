@@ -1,0 +1,30 @@
+/* ---- pages of text: the policies, the withdrawal form, the causes ---- */
+.doc { display: flex; flex-direction: column; gap: 14px; max-width: 800px; padding-top: 40px; padding-bottom: var(--sec); }
+.doc h1 { margin-bottom: 6px; font-size: clamp(36px, 4.6vw, 54px); line-height: 1.02; }
+.doc h2 { margin-top: 18px; font-size: 26px; font-weight: 700; line-height: 1.15; }
+.doc h3 { margin-top: 8px; font-size: 17px; }
+.doc ul, .doc ol { display: flex; flex-direction: column; gap: 6px; padding-left: 22px; }
+.doc ul { list-style: disc; }
+.doc ol { list-style: decimal; }
+.doc .upd { font-size: 14px; color: var(--soft); }
+.doc table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.doc th, .doc td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.doc .scroll { overflow-x: auto; }
+.withdraw { max-width: 760px; }
+.shop-cart.withdraw { padding-top: 40px; }
+.withdraw-form { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+.withdraw-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 650; }
+.withdraw-form input, .withdraw-form textarea { font-weight: 400; }
+.withdraw-form small { font-weight: 400; color: var(--soft); }
+.withdraw-form .btn.big { align-self: flex-start; }
+.withdraw-form button.u { align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer; }
+.statement { display: flex; flex-direction: column; gap: 8px; padding: 18px 22px; border-radius: var(--r-m); background: var(--chalk); }
+.raised { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.raised li { display: flex; flex-direction: column; gap: 6px; padding: 20px 22px; border-radius: var(--r-m); background: var(--chalk); }
+.raised b { font-size: 30px; font-weight: 700; line-height: 1.05; }
+.raised span { font-size: 15px; color: var(--soft); }
+
+@media (max-width: 1000px) {
+  .raised { grid-template-columns: minmax(0, 1fr); }
+  .doc { padding-top: 24px; }
+}
