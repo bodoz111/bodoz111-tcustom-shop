@@ -24,6 +24,9 @@
     const main = document.querySelector('[data-main]'), thumbs = () => [...document.querySelectorAll('.thumbs button')];
     const showPic = (button) => { if (!button) return; if (main) main.src = button.dataset.full; thumbs().forEach((b) => b.setAttribute('aria-pressed', String(b === button))); };
     const ticked = () => [...buy.querySelectorAll('input[name=o]:checked')];
+    // a size is asked for beside the sizes themselves, where the buyer has to act
+    const sizes = buy.querySelector('[data-sizes]'), need = sizes && sizes.querySelector('[data-need]');
+    const askSize = (on) => { if (!sizes) return; sizes.classList.toggle('want', on); if (need) need.textContent = on ? need.dataset.pick : ''; };
     // A name and a race number of the buyer's own (src/merch/personal.js). What is written is read by the shop, which
     // answers with its outline in each place ticked, shown under the fields, or with what to change. The places
     // ticked add their prices, and a place that takes the text cannot take a logo too.
@@ -50,6 +53,7 @@
     buy.addEventListener('change', (event) => {
       const el = event.target;
       if (el.name === 'v' && sizeEl) sizeEl.textContent = el.dataset.s || '';
+      if (el.name === 'v') askSize(false);
       if (el.name === 'o') {
         // the pictures of a print show while it is ticked; ticking it shows the first of them
         const mine = thumbs().filter((b) => b.dataset.add === el.value);
@@ -86,7 +90,11 @@
     buy.addEventListener('submit', async (event) => {
       event.preventDefault();
       const chosen = buy.querySelector('input[name=v]:checked') || buy.querySelector('input[type=hidden][name=v]');
-      if (!chosen) return;
+      if (!chosen) {
+        askSize(true);
+        if (sizes) { sizes.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const first = sizes.querySelector('input[name=v]'); if (first) first.focus({ preventScroll: true }); }
+        return;
+      }
       // a text goes into the cart as the shop read it, never as it was typed
       let text = '';
       if (textWanted()) {
@@ -104,6 +112,8 @@
       location.href = buy.dataset.cartAt;
     });
     thumbs().forEach((button) => button.addEventListener('click', () => showPic(button)));
+    // the design chooser: a collection that is opened gets its thumbnails in their full files (they came small)
+    buy.querySelectorAll('input[name=dz]').forEach((tab) => tab.addEventListener('change', () => { const panel = document.getElementById(tab.id.replace('dz-', 'dzp-')); if (panel) panel.querySelectorAll('img[data-art]').forEach((img) => { img.src = img.getAttribute('src').replace('-s.webp', '.webp'); img.removeAttribute('data-art'); }); }));
     // the link beside the sizes opens the size guide lower on the page
     document.querySelectorAll('[data-guide]').forEach((link) => link.addEventListener('click', () => { const box = document.getElementById('marimi'); if (box) box.open = true; }));
   }
