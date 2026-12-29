@@ -5,7 +5,7 @@
 // What stays reachable without signing in is listed in OUTSIDE: the addresses other services call by themselves.
 import { signedIn } from './admin/auth.js';
 import { later, now, sha256, token } from './admin/util.js';
-import { CREAM, NAVY, logo } from './brand.js';
+import { CREAM, NAVY, SLATE, logo } from './brand.js';
 
 const SESSION_DAYS = 30;
 const FAILS_PER_IP = 5;     // wrong passwords from one network address in a quarter of an hour
@@ -122,19 +122,22 @@ export function doorPage(request) {
 <title>${esc(t.title)}</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0}
-body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:28px 20px;background:${NAVY};color:${CREAM};font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-main{width:100%;max-width:400px;background:${CREAM};color:${NAVY};border-radius:10px;padding:30px 26px 26px}
-h1{margin:0 0 10px;font:600 34px/1.05 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
-p{margin:0 0 20px}
-label{display:block;font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin:14px 0 6px}
-input[type=text],input[type=password]{width:100%;min-height:50px;padding:0 14px;font:inherit;color:inherit;background:#fff;border:1.5px solid ${NAVY};border-radius:4px}
-input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #B23817;outline-offset:2px}
-.show{display:flex;align-items:center;gap:9px;margin:12px 0 0;font-size:14.5px;font-weight:400;letter-spacing:0;text-transform:none}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:28px 20px;background:${NAVY};color:#fff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:400px;background:#fff;color:${NAVY};border-radius:18px;padding:30px 26px 22px}
+h1{margin:0 0 8px;font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+p{margin:0 0 18px;color:${SLATE}}
+label{display:block;font-size:15px;font-weight:600;margin:14px 0 6px}
+input[type=text],input[type=password]{width:100%;min-height:50px;padding:0 14px;font:inherit;color:inherit;background:#fff;border:1.5px solid #B9B6AC;border-radius:10px}
+input[type=text]:hover,input[type=password]:hover{border-color:${NAVY}}
+input:focus-visible,button:focus-visible{outline:3px solid ${NAVY};outline-offset:2px}
+a:focus-visible{outline:3px solid #F0B928;outline-offset:2px}
+.show{display:flex;align-items:center;gap:9px;margin:12px 0 0;font-size:15px;font-weight:400;color:${SLATE}}
 .show input{width:18px;height:18px;accent-color:${NAVY}}
-button{width:100%;min-height:52px;margin-top:20px;font:700 13.5px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:${CREAM};background:${NAVY};border:0;border-radius:4px;cursor:pointer}
+button{width:100%;min-height:52px;margin-top:20px;font:700 16px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:${NAVY};background:#F0B928;border:0;border-radius:12px;cursor:pointer}
+button:hover{background:#F7CB52}
 button[disabled]{opacity:.6;cursor:default}
-[data-status]{min-height:24px;margin:14px 0 0;font-size:14.5px}
-.other{color:${CREAM};font-size:14.5px;min-height:44px;display:inline-flex;align-items:center;padding:0 10px}
+[data-status]{min-height:24px;margin:14px 0 0;font-size:15px;font-weight:600;color:${NAVY}}
+.other{color:#fff;font-size:15px;min-height:44px;display:inline-flex;align-items:center;padding:0 10px}
 </style>
 </head>
 <body>
