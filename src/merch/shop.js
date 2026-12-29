@@ -207,7 +207,7 @@ export async function shop(request, env, ctx) {
     const asked = listState(section, url.searchParams);
     if (listMoved(lang, path, url.searchParams, asked)) return Response.redirect(new URL(listAddress(lang, asked, { page: asked.page }), url).href, 302);
     const found = await soldList(env, { section: asked.dep, col: asked.col, design: asked.design, colour: asked.colour, size: asked.size, q: asked.q, order: asked.order, page: asked.page });
-    return framed(request, env, lang, listPage(lang, { ...found, list: priced(found.list, lang, home) }, { ...asked, page: found.page }), state);
+    return framed(request, env, lang, listPage(lang, { ...found, list: priced(found.list, lang, home), all: await soldStats(env) }, { ...asked, page: found.page }), state);
   };
   // the products feed for Google Merchant Center, in the language of the shop asked
   if (rest === 'feed.xml') return new Response(feedOf(list, lang, await carryNow(env), (await kept(env, 'curs', null))?.rate || 0, home), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': open ? 'public, max-age=3600' : 'no-store' } });

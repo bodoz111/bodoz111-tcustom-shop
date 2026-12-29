@@ -82,7 +82,7 @@ ${langs(false)}
 <nav class="depts" aria-label="${f.products}"><div class="wrap">${depts.map(([k, to]) => `<a href="${to}" data-nav="${k}">${f.nav[k]}</a>`).join('')}</div></nav>
 <div class="drawer" id="drawer" hidden>
 <div class="drawer-in" role="dialog" aria-modal="true" aria-label="${f.menu}">
-<div class="drawer-top"><strong>${f.menu}</strong><button class="ib drawer-x" type="button" aria-label="${f.closeMenu}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="drawer-top"><strong>${f.menu}</strong>${langs(true)}<button class="ib drawer-x" type="button" aria-label="${f.closeMenu}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <p>${f.collections}</p>
 <a href="${p.section('ibsb')}" data-nav="ibsb">${crest('ibsb', 28)}${collection('ibsb', lang)}</a>
 ${HOUSES.map((k) => `<a href="${p.section(k)}" data-nav="${k}">${crest(k, 28)}${collection(k, lang)}</a>`).join('\n')}
@@ -93,7 +93,6 @@ ${depts.map(([k, to]) => `<a href="${to}" data-nav="${k}">${f.nav[k]}</a>`).join
 <a href="${pg.delivery}">${f.pages.delivery}</a>
 <a href="${pg.returns}">${f.pages.returns}</a>
 <a href="${pg.contact}">${f.pages.contact}</a>
-${langs(true)}
 </div>
 </div>
 </header>`;

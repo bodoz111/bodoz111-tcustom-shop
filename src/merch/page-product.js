@@ -97,11 +97,11 @@ ${col ? `<a class="pp-col" href="${esc(listAddress(lang, { col }))}">${crest(col
 <div class="pp-price"><p class="ptag" data-price>${picked ? price(picked.amount, lang, picked.cur) : from(mine, lang)}</p><p class="s">${t.vat}</p></div>
 <p class="gives">${icon('heart', 18)}<span>${t.gives(`<span data-tenth>${price(Math.round((picked ? picked.amount : lowest(mine)) / 10), lang, mine[0].cur)}</span>`)}</span></p>
 </div>
+${(p.choices || []).length > 1 ? designChooser(lang, p, keep) : ''}
 ${all.length > 1 ? `<div class="opt" role="group" aria-label="${t.colour}">
 <p><strong>${t.colour}</strong><span>${esc(colourName(chosen, lang))}</span></p>
 <div class="chips colours">${all.map((c) => `<a class="chip${c === chosen ? ' on' : ''}" href="${path.product(p.key)}?c=${colourSlug(c)}"${c === chosen ? ' aria-current="true"' : ''} title="${esc(colourName(c, lang))}"><span class="hue" aria-hidden="true" style="--c:${esc(p.variants.find((v) => v.c === c)?.cc || '#000')}"></span><span class="sr">${esc(colourName(c, lang))}</span></a>`).join('')}</div>
 </div>` : ''}
-${(p.choices || []).length > 1 ? designChooser(lang, p, keep) : ''}
 ${choices.length > 1 ? `<div class="opt" role="group" aria-label="${t.logoPick}">
 <p><strong>${t.logoPick}</strong><span>${esc(itemByKey(p.key).mark)}</span></p>
 <div class="chips">${choices.map((x) => `<a class="chip${x.key === p.key ? ' on' : ''}" href="${path.product(x.key)}"${x.key === p.key ? ' aria-current="true"' : ''}>${esc(itemByKey(x.key).mark)}</a>`).join('')}</div>
@@ -139,7 +139,8 @@ ${own.places.map((x, n) => `<label class="add"><input type="checkbox" name="tat"
 ${trustOf(lang, 'trust')}
 <p class="note"><strong>${t.note[0]}</strong> ${t.note[1]}</p>
 </div>
-<div class="buybar"><p><strong data-price-too>${picked ? price(picked.amount, lang, picked.cur) : from(mine, lang)}</strong><small>${t.vatIn}</small></p><button class="btn gold">${t.add}</button></div>
+<div class="added" data-added hidden role="status"><p><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><strong>${pw.added}</strong> <span data-added-what></span></span></p><div><a class="btn gold small" href="${path.cart}">${pw.seeBasket}</a><button type="button" class="btn small" data-added-close>${t.keep}</button></div></div>
+<div class="buybar">${shown[0] ? `<button type="button" class="bar-pic" data-bar-pic aria-label="${pw.toPicture}"><img src="${esc(shown[0])}" alt="" width="104" height="104"></button>` : ''}<p><strong data-price-too>${picked ? price(picked.amount, lang, picked.cur) : from(mine, lang)}</strong><small>${t.vatIn}</small></p><button class="btn gold">${t.add}</button></div>
 <div class="more">
 <details open><summary>${design ? pw.about : t.about}</summary><div>${logoSaid(p, lang) ? `<p>${esc(logoSaid(p, lang))}</p>` : ''}${aboutOf(p, lang).map((x) => `<p>${esc(spaced(x))}</p>`).join('')}${specsOf(p, lang).length ? `<ul class="specs">${specsOf(p, lang).map((x) => `<li>${esc(spaced(x))}</li>`).join('')}</ul>` : ''}</div></details>
 ${p.guide ? `<details id="marimi"><summary>${WORN.has(p.section) ? t.guide : t.dims}</summary><div class="guide">${guideOf(p, lang)}</div></details>` : ''}

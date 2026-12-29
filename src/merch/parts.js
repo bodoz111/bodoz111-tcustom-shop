@@ -2,13 +2,15 @@
 // the trail, the four facts a buyer looks for, and what search engines are told.
 import { esc } from '../admin/util.js';
 import { DESIGNS, SECTIONS, VAT, itemByKey } from './range.js';
-import { COLLECTIONS, COUNTRIES, FRAME, LANGS, MORE, PATH, W, colourName, colourSlug, price, productName, returnsAt, sizeName } from './words.js';
+import { COLLECTIONS, COUNTRIES, FRAME, HOUSES, LANGS, MORE, PATH, W, colourName, colourSlug, price, productName, returnsAt, sizeName } from './words.js';
 
 export const DOMAIN = 'https://tcustom.shop';
 export const abs = (to) => (/^https?:/.test(to) ? to : `${DOMAIN}${to}`);
-// a department's or a collection's name; the short one is the menu's
-export const sectionName = (key, lang) => { const s = SECTIONS.find(([k]) => k === key) || COLLECTIONS.find(([k]) => k === key); return s ? (lang === 'ro' ? s[1] : MORE[lang]?.sections[key] || s[2]) : key; };
-export const navName = (key, lang) => FRAME[lang]?.nav?.[key] || sectionName(key, lang);
+// A department's or a collection's name. A department has one name wherever a visitor reads it (the menu's, short:
+// the row of departments, a list's title, the filters, the trail); its longer one is for search engines.
+export const sectionLong = (key, lang) => { const s = SECTIONS.find(([k]) => k === key) || COLLECTIONS.find(([k]) => k === key); return s ? (lang === 'ro' ? s[1] : MORE[lang]?.sections[key] || s[2]) : key; };
+export const sectionName = (key, lang) => FRAME[lang]?.nav?.[key] || sectionLong(key, lang);
+export const navName = sectionName;
 // the collection a product belongs to by its design
 export const colOf = (p) => itemByKey(p.key)?.col || p.col || '';
 export const designOf = (key) => DESIGNS.find((d) => d[0] === key) || null;
@@ -19,8 +21,8 @@ export const crest = (col, size = 20) => (CRESTS[col] ? `<img class="crest" src=
 // for dark cloth). "small" is the little file, for rows of a filter.
 const ON_NAVY = new Set(['varsity', 'lost']);
 export const art = (design, { small = false } = {}) => { const d = designOf(design), px = small ? 112 : 400; return d ? `<span class="art art-${d[1]}${ON_NAVY.has(design) ? ' on-navy' : ''}"><img src="/assets/img/d-${design}${small ? '-s' : ''}.webp" alt="" width="${px}" height="${px}" loading="lazy"></span>` : ''; };
-// A design's label, the one device every card and product page carries: the collection's crest and the design's name
-export const tag = (design) => { const d = designOf(design); return d ? `<span class="tag">${crest(d[1], 16)}<span>${esc(d[2])}</span></span>` : ''; };
+// A design's label, on a product's picture: the collection's crest, the design's name and, for a house's design, the house
+export const tag = (design) => { const d = designOf(design), house = HOUSES.includes(d?.[1]) ? COLLECTIONS.find(([k]) => k === d[1])[2] : ''; return d ? `<span class="tag">${crest(d[1], 16)}<span>${esc(d[2])}</span>${house ? `<i>${esc(house)}</i>` : ''}</span>` : ''; };
 
 export const name = productName;
 // the thing itself, without its design ("Unisex Staple T-Shirt")
@@ -39,19 +41,22 @@ export const lowest = (list) => Math.min(...list.map((v) => v.amount));
 export const from = (list, lang) => `${new Set(list.map((v) => v.amount)).size > 1 ? `${W[lang].from} ` : ''}${price(lowest(list), lang, list[0].cur)}`;
 export const img = (src, alt, cls = 'ph', eager = false) => (src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}"${eager ? '' : ' loading="lazy"'} width="800" height="800">` : `<span class="${cls} none" aria-hidden="true"></span>`);
 
-// A product's card, as every list shows it: the picture on its panel with the design's label, a dot for each colour
-// it comes in (a dot shows that colour's picture and leads to it), then the thing's name and its price. The picture
-// and the words are one link each to the same page; the words' link is the one a keyboard and a screen reader meet.
-export function card(p, lang, { eager = false } = {}) {
+// A product's card, as every list shows it: the picture on its panel with a dot for each colour it comes in (a dot
+// shows that colour's picture and leads to it), then two lines and the price: the design, with its collection's crest
+// and, for a house's design, the house (three houses have a "Settings" of their own); and the thing. The line that
+// tells the cards of a list apart comes first, in bold: the design, or the thing where the list shows one design
+// ("lead": 'thing'). The picture and the words are one link each to the same page; the words' link is the one a
+// keyboard and a screen reader meet.
+export function card(p, lang, { eager = false, lead = 'design' } = {}) {
   const t = W[lang], to = PATH[lang].product(p.key), shades = p.shades || [], first = p.variants[0], main = shades.find((x) => x.c === first.c) || shades[0];
   const at = (c) => `${to}${c && shades.length > 1 ? `?c=${colourSlug(c)}` : ''}`, pic = main?.pic || picture(p, first.c);
-  return `<article class="card">
+  const design = p.designName ? `<span class="card-design">${crest(p.col, 18)}<span><b>${esc(p.designName)}</b>${p.house ? ` <i>${esc(p.house)}</i>` : ''}</span></span>` : '';
+  return `<article class="card${lead === 'thing' ? ' by-thing' : ''}">
 <div class="card-top">
 <a class="shot" href="${at(main?.c)}" tabindex="-1" aria-hidden="true" data-card-to>${img(pic, '', 'ph', eager)}</a>
-${p.design ? tag(p.design) : ''}
 ${shades.length > 1 ? `<div class="dots" role="group" aria-label="${t.colours}">${shades.map((x) => `<a class="dot${x === main ? ' on' : ''}" href="${at(x.c)}" title="${esc(colourName(x.c, lang))}" style="--c:${esc(x.cc || '#CCCCCC')}" data-pic="${esc(x.pic)}"><span class="sr">${esc(colourName(x.c, lang))}</span></a>`).join('')}</div>` : ''}
 </div>
-<a class="card-text" href="${at(main?.c)}" data-card-to>${p.designName ? `<span class="sr">${esc(p.designName)}, </span>` : ''}<strong>${esc(thing(p, lang))}</strong><span class="card-price">${from(p.variants, lang)}</span></a>
+<a class="card-text" href="${at(main?.c)}" data-card-to>${design}<span class="card-thing">${esc(thing(p, lang))}</span><span class="card-price">${from(p.variants, lang)}</span></a>
 </article>`;
 }
 

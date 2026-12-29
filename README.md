@@ -112,6 +112,11 @@ oricare dintre cele 19 designuri pe el. Produsele brodate și cele croite din ma
   colecție, design, culoare, mărime), fiecare numărat cu celelalte filtre păstrate. Produsul întreg se face pentru
   pagina lui, pentru coș și pentru comandă (fișierul de tipar al variantei comandate: `lookFiles`). Mărimile se
   așază în ordinea în care le citește omul (`bySize`): partenerul le dă în ordine alfabetică.
+  În liste, produsele și designurile înaintează împreună (designurile școlii împletite cu ale caselor), ca primele
+  cartonașe să arate cât de larg e magazinul, nu același design de douăsprezece ori. Căutarea ia cuvintele pe rând:
+  fiecare trebuie să înceapă un cuvânt al produsului, al raionului, al designului sau al colecției, în română ori
+  în engleză; numele unei culori filtrează după culoare. Un design de casă își spune casa oriunde îi stă numele
+  singur („Settings (Muntenia)”): trei case au câte un „Settings” și un „The Excuse”.
 
 Intrările vechi din `range.js` (33 de produse alese de mână) nu mai sunt gama; modulele care le folosesc (`make.js`,
 fluxul vechi din `shop.js` pentru nume și adaosuri) rămân doar pentru produsele făcute din ele, care nu mai există.

@@ -30,7 +30,10 @@
   if (form) {
     const box = form.closest('.facets'), wide = () => window.matchMedia('(min-width: 1001px)').matches;
     const show = (open) => { box.classList.toggle('open', open); document.body.classList.toggle('menu-open', open); };
-    form.addEventListener('change', () => { if (wide()) form.submit(); });
+    // a choice made further down the filters keeps the screen where it was when the list comes back
+    const KEPT = 'tcustom-list-y';
+    form.addEventListener('change', () => { if (!wide()) return; try { sessionStorage.setItem(KEPT, String(window.scrollY)); } catch { /* the list comes back at its top */ } form.submit(); });
+    try { const y = Number(sessionStorage.getItem(KEPT)); sessionStorage.removeItem(KEPT); if (y > 0) window.scrollTo(0, Math.min(y, document.documentElement.scrollHeight - window.innerHeight)); } catch { /* nothing kept */ }
     document.querySelectorAll('select[data-auto]').forEach((select) => select.addEventListener('change', () => form.submit()));
     document.querySelectorAll('[data-facets-open]').forEach((link) => link.addEventListener('click', (event) => { event.preventDefault(); show(true); box.querySelector('[data-facets-close]').focus(); }));
     box.querySelector('[data-facets-close]').addEventListener('click', (event) => { event.preventDefault(); show(false); const back = document.querySelector('[data-facets-open]'); if (back) back.focus(); });

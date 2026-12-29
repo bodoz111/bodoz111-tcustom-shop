@@ -10,6 +10,7 @@
 .pin { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 12px; border-radius: var(--r-l); background: var(--paper); color: var(--navy); box-shadow: 0 22px 40px -18px rgba(0, 0, 0, .55); transition: transform .18s ease; }
 .pin .shot { border-radius: 12px; }
 .pin .tag { position: absolute; left: 16px; top: 16px; max-width: calc(100% - 32px); }
+.pin .tag > i { display: none; }
 .pin-text { display: flex; flex-direction: column; gap: 2px; padding: 0 6px; font-size: 15px; font-weight: 700; }
 .pin-text strong { font-weight: 600; line-height: 1.25; }
 .pin-1 { transform: rotate(-3deg) translateY(12px); }
@@ -90,12 +91,12 @@
   .pin-3 .tag, .pin-2 .tag { max-width: calc(100% - 62px); }
   .seal svg { width: 52px; }
   .seal span { font-size: 10px; }
-  .dept-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+  .dept-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 14px; }
   .dept strong { font-size: 16px; }
   .picks.seven { display: flex; gap: 10px; margin: 0 calc(-1 * var(--edge)); padding: 3px var(--edge); overflow-x: auto; scrollbar-width: none; }
   .picks.seven::-webkit-scrollbar { display: none; }
   .picks.seven .pick { flex: none; width: 116px; }
-  .house-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .house-grid { gap: 12px; }
   .house-card { gap: 14px; padding: 18px; }
   .house-top img { width: 52px; height: 54px; }
   .give-in, .give-in.one { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 44px; padding-bottom: 48px; }
@@ -103,5 +104,6 @@
   .made { grid-template-columns: minmax(0, 1fr); gap: 30px; }
   .made-pics span:nth-child(2) { transform: translateY(-10px); }
 }
+@media (max-width: 700px) { .dept-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; } .house-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 420px) { .pin-3 { display: none; } .pins { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .pin, .dept .shot img.ph { transition: none; } }

@@ -15,7 +15,7 @@ PROBE = '''() => {
   for (const e of document.querySelectorAll('body *')) {
     if (!seen(e)) continue;
     const r = e.getBoundingClientRect();
-    if ((r.right > w + 1 || r.left < -1) && !e.closest('.depts, .picks, .scroll, .sr, .skip, .drawer, .facets')) out.over.push(name(e) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
+    if ((r.right > w + 1 || r.left < -1) && !e.closest('.depts, .picks, .dz-panel, .scroll, .sr, .skip, .drawer, .facets')) out.over.push(name(e) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
     if (e.matches('a, button, select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), summary') && !e.closest('.sr, .skip') && (r.height < 40 || (r.width < 40 && e.matches('button, .ib, .cart'))) && !e.closest('p, .doc, .qty, .what, .dots') ) out.small.push(name(e) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
     if (e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible' && e.clientWidth > 1 && !e.closest('.sr')) out.cut.push(name(e));
   }
@@ -31,13 +31,13 @@ with sync_playwright() as p:
             if ONLY and name not in ONLY: continue
             if name == 'basket':   # something in the basket first: a size chosen and added on the product's page
                 pg.goto(BASE + '/shop/p/146-varsity'); pg.locator('.chips.sizes .chip').nth(1).click()
-                (pg.locator('.buybar .btn') if w < 1000 else pg.locator('.pp-go > .btn')).click(); pg.wait_for_url('**/shop/basket'); pg.wait_for_selector('.cart-sum', timeout=15000)
+                (pg.locator('.buybar .btn') if w < 1000 else pg.locator('.pp-go > .btn')).click(); pg.locator('[data-added] a.btn').click(); pg.wait_for_url('**/shop/basket'); pg.wait_for_selector('.cart-sum', timeout=15000)
             else: pg.goto(BASE + at)
             pg.wait_for_load_state('networkidle'); pg.evaluate('document.fonts.ready'); pg.wait_for_timeout(250)
             # pictures further down load when they come near the screen: the page is walked once, top to bottom
-            # (a picture inside something not shown at this width is never fetched, and is not waited for)
-            pg.evaluate('''async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } window.scrollTo(0, 0); await Promise.all([...document.images].filter((i) => i.getClientRects().length).map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))); }'''); pg.wait_for_timeout(150)
-            broken = pg.evaluate('[...document.images].filter((i) => i.getClientRects().length && !i.naturalWidth).map((i) => i.getAttribute("src"))')
+            # (a picture inside something not shown at this width, or inside a closed <details>, is never fetched, and is not waited for)
+            pg.evaluate('''async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } window.scrollTo(0, 0); await Promise.all([...document.images].filter((i) => i.checkVisibility()).map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))); }'''); pg.wait_for_timeout(150)
+            broken = pg.evaluate('[...document.images].filter((i) => i.checkVisibility() && !i.naturalWidth).map((i) => i.getAttribute("src"))')
             r = pg.evaluate(PROBE); fonts = pg.evaluate('[...document.fonts].filter(f => f.status === "loaded").map(f => f.family).filter((x, n, a) => a.indexOf(x) === n)')
             bad = {k: v for k, v in r.items() if v}
             if errors: bad['errors'] = errors[:4]

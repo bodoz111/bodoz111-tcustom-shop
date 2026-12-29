@@ -54,7 +54,7 @@
 .drawer-in > p { margin: 22px 0 6px; color: var(--faint); font-size: 13.5px; font-weight: 600; }
 .drawer-in > a { display: flex; align-items: center; gap: 12px; min-height: 50px; border-bottom: 1px solid var(--line); font-size: 17px; font-weight: 600; text-decoration: none; }
 .drawer-in > a[aria-current] { color: var(--brick); }
-.drawer .lang { display: inline-flex; margin-top: 18px; }
+.drawer .lang { display: inline-flex; margin: 0 6px 0 auto; font-size: 15px; }
 .drawer .lang a { color: var(--soft); }
 .drawer .lang span[aria-current] { box-shadow: inset 0 -3px 0 var(--navy); }
 body.menu-open { overflow: hidden; }
@@ -105,3 +105,5 @@ body.menu-open { overflow: hidden; }
   .foot nav a { min-height: 44px; }
 }
 @media (max-width: 420px) { .foot-end .sal img { width: 175px; height: 35px; } }
+/* the narrowest screens: the bar stays one row */
+@media (max-width: 350px) { .top-in { gap: 0; } .logo > span { gap: 8px !important; } .logo > span > svg { width: 84px; } .top .menu-btn { margin-left: -12px; } }

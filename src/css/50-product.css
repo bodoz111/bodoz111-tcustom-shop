@@ -173,3 +173,33 @@ a.pp-col:hover { color: var(--navy); text-decoration: underline; text-decoration
   .buybar .btn { padding: 0 16px; }
   .opt.text .text-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- after the review (30 December): the design chooser takes one row, so the button stays near the top ---- */
+.dz-panel { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.dz-panel .pick { gap: 6px; font-size: 12.5px; line-height: 1.2; }
+.dz-panel .pick .art { border-radius: 10px; }
+/* "Added to your basket": said in place, with the way to the basket; the buyer stays on the page */
+.added { position: fixed; right: 20px; top: 20px; z-index: 80; display: flex; flex-direction: column; gap: 12px; width: min(380px, calc(100vw - 24px)); padding: 16px 18px; border-radius: 14px; background: var(--navy); color: #FFFFFF; box-shadow: 0 22px 44px -16px rgba(12, 22, 48, .6); }
+.added p { display: flex; align-items: flex-start; gap: 10px; font-size: 15.5px; line-height: 1.35; }
+.added p svg { flex: none; margin-top: 1px; color: var(--gold); }
+.added > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.added .btn:not(.gold) { background: rgba(255, 255, 255, .14); }
+.added .btn:not(.gold):hover { background: rgba(255, 255, 255, .24); }
+[aria-busy=true] .pp-pics > .shot .ph { opacity: .55; }
+@media (max-width: 1000px) {
+  /* the designs of the open collection: one row, pushed sideways */
+  .dz-panel.open, #dz-ibsb:checked ~ #dzp-ibsb, #dz-transilvania:checked ~ #dzp-transilvania, #dz-muntenia:checked ~ #dzp-muntenia, #dz-dobrogea:checked ~ #dzp-dobrogea { display: flex; gap: 10px; margin: 0 calc(-1 * var(--edge)); padding: 8px var(--edge) 4px; overflow-x: auto; scrollbar-width: none; }
+  .dz-panel::-webkit-scrollbar { display: none; }
+  .dz-panel .pick { flex: none; width: 84px; font-size: 13px; }
+  /* a small copy of the picture stands in the bar at the bottom while the choices are made */
+  .buybar .bar-pic { flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 10px; background: var(--chalk); overflow: hidden; cursor: pointer; }
+  .buybar .bar-pic img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+  .buybar .bar-pic + p { margin-right: auto; }
+  .added { left: 12px; right: 12px; top: auto; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); width: auto; }
+}
+/* between a phone and a desk: the picture beside the choices again */
+@media (min-width: 700px) and (max-width: 1000px) {
+  .pp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+  .pp-pics { position: sticky; top: 12px; }
+}
+@media (max-width: 340px) { .buybar .bar-pic { display: none; } }

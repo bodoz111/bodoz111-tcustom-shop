@@ -17,12 +17,16 @@
   const stepped = (input, by) => { input.value = Math.min(20, Math.max(1, (parseInt(input.value, 10) || 1) + by)); };
   count();
 
-  // the product page
-  const buy = document.querySelector('form[data-buy]');
-  if (buy) {
+  // The product page. Its choices are set up by initBuy, once when the page opens and again each time another colour
+  // or design takes the page's place (swap, below).
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let noteTimer = 0;
+  const initBuy = () => {
+    const buy = document.querySelector('form[data-buy]');
+    if (!buy) return;
     const lang = buy.dataset.lang, priceEl = buy.querySelector('[data-price]'), sizeEl = buy.querySelector('[data-size]'), qty = buy.querySelector('input[name=q]');
     const main = document.querySelector('[data-main]'), thumbs = () => [...document.querySelectorAll('.thumbs button')];
-    const showPic = (button) => { if (!button) return; if (main) main.src = button.dataset.full; thumbs().forEach((b) => b.setAttribute('aria-pressed', String(b === button))); };
+    const showPic = (button) => { if (!button) return; if (main) main.src = button.dataset.full; const small = document.querySelector('[data-bar-pic] img'); if (small) small.src = button.dataset.full; thumbs().forEach((b) => b.setAttribute('aria-pressed', String(b === button))); };
     const ticked = () => [...buy.querySelectorAll('input[name=o]:checked')];
     // a size is asked for beside the sizes themselves, where the buyer has to act
     const sizes = buy.querySelector('[data-sizes]'), need = sizes && sizes.querySelector('[data-need]');
@@ -86,7 +90,7 @@
       textBox.addEventListener('input', (event) => { if (event.target !== tn && event.target !== td) return; if (event.target === td) td.value = td.value.replace(/\D/g, ''); textOk = null; clearTimeout(textTimer); textTimer = setTimeout(checkText, 300); });
       textBox.addEventListener('change', () => { clearTimeout(textTimer); checkText(); });
     }
-    buy.addEventListener('click', (event) => { const step = event.target.closest('[data-step]'); if (step) stepped(qty, Number(step.dataset.step)); });
+    buy.addEventListener('click', (event) => { const step = event.target.closest('[data-step]'); if (step) stepped(qty, Number(step.dataset.step)); if (event.target.closest('[data-added-close]')) buy.querySelector('[data-added]').hidden = true; });
     buy.addEventListener('submit', async (event) => {
       event.preventDefault();
       const chosen = buy.querySelector('input[name=v]:checked') || buy.querySelector('input[type=hidden][name=v]');
@@ -109,14 +113,59 @@
       if (same) same.q = Math.min(20, (Number(same.q) || 0) + q); else cart.items.push({ k: buy.dataset.key, v, q, ...(o.length ? { o } : {}) });
       write(cart);
       if (window.tcStat) window.tcStat('cos', buy.dataset.key); // counted without cookies (src/vizite.js)
-      location.href = buy.dataset.cartAt;
+      // said in place, with the way to the basket: the buyer stays on the page and may add something else
+      const note = buy.querySelector('[data-added]'), title = document.querySelector('.pp-head h1');
+      if (!note) { location.href = buy.dataset.cartAt; return; }
+      note.querySelector('[data-added-what]').textContent = [title && title.firstChild ? title.firstChild.textContent.trim() : '', chosen.dataset.s || ''].filter(Boolean).join(', ');
+      note.hidden = false;
+      clearTimeout(noteTimer); noteTimer = setTimeout(() => { if (!note.matches(':hover, :focus-within')) note.hidden = true; }, 12000);
     });
     thumbs().forEach((button) => button.addEventListener('click', () => showPic(button)));
     // the design chooser: a collection that is opened gets its thumbnails in their full files (they came small)
     buy.querySelectorAll('input[name=dz]').forEach((tab) => tab.addEventListener('change', () => { const panel = document.getElementById(tab.id.replace('dz-', 'dzp-')); if (panel) panel.querySelectorAll('img[data-art]').forEach((img) => { img.src = img.getAttribute('src').replace('-s.webp', '.webp'); img.removeAttribute('data-art'); }); }));
     // the link beside the sizes opens the size guide lower on the page
     document.querySelectorAll('[data-guide]').forEach((link) => link.addEventListener('click', () => { const box = document.getElementById('marimi'); if (box) box.open = true; }));
-  }
+    // another colour or design of the same thing takes this page's place without the screen moving (swap, below)
+    document.querySelectorAll('.pp .chips.colours a.chip, .pp .dz-panel a.pick').forEach((link) => link.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+      event.preventDefault();
+      if (link.classList.contains('on')) return;
+      const size = buy.querySelector('input[name=v]:checked');
+      swap(link.href, { kind: link.classList.contains('pick') ? 'design' : 'colour', size: size ? size.dataset.s : '', q: qty.value });
+    }));
+    // on a phone the picture soon leaves the screen: a small copy of it stands in the bar at the bottom while the
+    // choices are made, and leads back to the picture
+    const small = buy.querySelector('[data-bar-pic]'), shot = document.querySelector('.pp-pics > .shot');
+    if (small && shot) small.addEventListener('click', () => shot.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' }));
+  };
+  // Another colour or another design of the same thing is shown in place: the page it leads to is fetched and takes
+  // this one's place, the screen staying where it is, so that designs can be tried one after another. The size and
+  // the quantity already chosen are kept. If anything fails, the link simply opens.
+  let swapping = 0;
+  const swap = async (href, kept = {}, push = true) => {
+    const main = document.getElementById('main'), turn = ++swapping;
+    main.setAttribute('aria-busy', 'true');
+    try {
+      const answer = await fetch(href, { headers: { accept: 'text/html' } });
+      if (!answer.ok) throw new Error('no page');
+      const page = new DOMParser().parseFromString(await answer.text(), 'text/html'), next = page.getElementById('main');
+      if (!next || !next.querySelector('form[data-buy]')) throw new Error('not a product');
+      if (turn !== swapping) return;
+      main.innerHTML = next.innerHTML; document.title = page.title;
+      // the header's language links lead to this product now
+      const langs = page.querySelectorAll('.lang');
+      document.querySelectorAll('.lang').forEach((el, n) => { if (langs[n]) el.innerHTML = langs[n].innerHTML; });
+      if (push) history.pushState({ swapped: true }, '', href);
+      initBuy();
+      const buy = document.querySelector('form[data-buy]'), same = kept.size ? [...buy.querySelectorAll('input[name=v]')].find((v) => v.dataset.s === kept.size) : null, q = buy.querySelector('input[name=q]');
+      if (same) { same.checked = true; same.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (kept.q && q) q.value = kept.q;
+      const on = document.querySelector(kept.kind === 'design' ? '.dz-panel .pick.on' : '.chips.colours .chip.on');
+      if (on) on.focus({ preventScroll: true });
+    } catch { location.href = href; } finally { if (turn === swapping) main.removeAttribute('aria-busy'); }
+  };
+  window.addEventListener('popstate', () => { if (document.querySelector('form[data-buy]')) swap(location.href, {}, false); });
+  initBuy();
 
   // the thank-you page: the order is placed, the cart is emptied
   if (document.querySelector('[data-paid]') && new URLSearchParams(location.search).get('s')) write({ ...read(), items: [] });

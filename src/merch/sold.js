@@ -29,7 +29,12 @@ export const designsIn = (col) => (COLLECTIONS.some(([k]) => k === col) ? DESIGN
 // A product's name: the design, then the partner's name for the thing. (The names of the things are the partner's
 // English ones in both languages until they are written in Romanian.)
 export const thingOf = (title) => String(title).split('|')[0].trim().replace(/\s*\((?:cm|in)\)\s*$/i, '');
-const namesOf = (title, design) => { const thing = thingOf(title), name = `${designOf(design)[2]} · ${String(title).split('|')[0].trim()}`; return { ro: name, en: name, thing: { ro: thing, en: thing }, designName: designOf(design)[2] }; };
+// the house of a house's design, by its name ("Muntenia"); none for the school's own designs
+export const houseOf = (design) => { const col = designOf(design)[1]; return HOUSES.includes(col) ? COLLECTIONS.find(([k]) => k === col)[2] : ''; };
+// A design's name wherever it stands alone (a basket's line, an e-mail, an invoice): three houses each have a
+// "Settings" and a "The Excuse", so a house's design says its house: "Settings (Muntenia)".
+export const designFull = (design) => `${designOf(design)[2]}${houseOf(design) ? ` (${houseOf(design)})` : ''}`;
+const namesOf = (title, design) => { const thing = thingOf(title), name = `${designFull(design)} · ${String(title).split('|')[0].trim()}`; return { ro: name, en: name, thing: { ro: thing, en: thing }, designName: designOf(design)[2], house: houseOf(design) }; };
 // a look's pictures of one colour: of the side that carries its print
 const picsOf = (data, colour) => { const p = data?.pics?.[colourSlug(colour || '') || 'one']; return p?.f || p?.b || []; };
 
@@ -117,9 +122,26 @@ export function soldIndex(env, fresh = false) {
   indexed.set(env.DB, { at: Date.now(), index });
   return index;
 }
+// What a search may meet: the words of a thing's name, of its department, of a design and of its collection, in
+// both languages, without diacritics; a hyphenated word also as one ("t-shirt" → "tshirt").
+const wordsOf = (...texts) => { const out = new Set(); for (const text of texts) { const said = plain(text).replace(/[’'`]/g, ''); for (const w of said.split(/[^a-z0-9]+/)) if (w) out.add(w); for (const m of said.matchAll(/[a-z0-9]+(?:-[a-z0-9]+)+/g)) out.add(m[0].replace(/-/g, '')); } return [...out]; };
+const DEPT_WORDS = { tricouri: 'tricou tricouri tshirt tee top topuri maiou polo', hanorace: 'hanorac hanorace hoodie bluza bluze sweatshirt geaca jacket', copii: 'copii copil kids kid youth baby bebe bebelus bebelusi toddler', sepci: 'sapca sepci cap caps hat hats palarie palarii caciula beanie',
+  genti: 'geanta genti bag bags tote sacosa rucsac backpack', cani: 'cana cani mug mugs sticla sticle bottle pahar', tech: 'telefon husa huse phone case mouse laptop birou desk', papetarie: 'caiet caiete notebook sticker stickere abtibild abtibilduri papetarie stationery',
+  casa: 'casa home living perna pillow', postere: 'poster postere tablou tablouri wall art afis', accesorii: 'accesorii accessories' };
+const COL_WORDS = { ibsb: 'ibsb scoala school colectia collection', transilvania: 'transilvania casa case house houses', muntenia: 'muntenia casa case house houses', dobrogea: 'dobrogea casa case house houses' };
+// the colours a search may name, by family
+const COLOUR_WORDS = { white: 'white alb alba albe', black: 'black negru neagra negre', navy: 'navy bleumarin', grey: 'grey gray gri', cream: 'cream crem natur natural', red: 'red rosu rosie', orange: 'orange portocaliu', yellow: 'yellow galben galbena', green: 'green verde',
+  teal: 'teal turcoaz', blue: 'blue albastru albastra', purple: 'purple mov', pink: 'pink roz' };
+const famNamed = (word) => FAMILIES.find((f) => COLOUR_WORDS[f].split(' ').includes(word)) || '';
+// The order designs take turns in when a list shows several: the school's and the houses' woven together, so that
+// the first products of any list show the shop's breadth, not one design twelve times.
+const WOVEN = (() => { const school = DESIGNS.filter((d) => d[1] === 'ibsb').map((d) => d[0]), houses = HOUSES.map((h) => DESIGNS.filter((d) => d[1] === h).map((d) => d[0])), out = [];
+  for (let k = 0, h = 0; out.length < DESIGNS.length && k < 40; k++) { if (school[k]) out.push(school[k]); const next = houses[h % houses.length].shift(); h++; if (next) out.push(next); }
+  for (const d of DESIGNS) if (!out.includes(d[0])) out.push(d[0]);
+  return out; })();
 async function readIndex(env) {
   const [wares, looks, facts] = await Promise.all([
-    env.DB.prepare(`SELECT w.pf, w.section, b.title, b.low FROM wares w JOIN bases b ON b.pf = w.pf WHERE w.sold = 1 AND b.gone = 0`).all(),
+    env.DB.prepare(`SELECT w.pf, w.section, w.rank, b.title, b.low FROM wares w JOIN bases b ON b.pf = w.pf WHERE w.sold = 1 AND b.gone = 0`).all(),
     env.DB.prepare(`SELECT pf, design, rank, json_extract(data, '$.colours') AS colours FROM looks WHERE state = 'ready'`).all(),
     env.DB.prepare(`SELECT pf, data FROM ware_facts`).all()]);
   const byPf = new Map(wares.results.map((w) => [w.pf, w])), sizes = new Map(), rows = [];
@@ -128,15 +150,22 @@ async function readIndex(env) {
   // a thing whose light facts were not made yet gets them now (a few dozen at most in one go; the timed job makes the rest)
   const lack = wares.results.map((w) => w.pf).filter((pf) => !sizes.has(pf));
   if (lack.length) for (const [pf, by] of await factsOf(env, lack)) sizes.set(pf, sizesIn(by));
+  // the things in the shop's own order, and each one's words; a design's words
+  const things = [...wares.results].sort((a, b) => a.rank - b.rank || a.pf - b.pf).map((w) => w.pf), place = new Map(things.map((pf, n) => [pf, n]));
+  const said = (key) => { const sec = SECTIONS.find(([k]) => k === key); return sec ? `${sec[1]} ${sec[2]}` : ''; };
+  const thingWords = new Map(wares.results.map((w) => [w.pf, wordsOf(String(w.title).split('|')[0], said(w.section), DEPT_WORDS[w.section] || '')]));
+  const designWords = new Map(DESIGNS.map((d) => [d[0], wordsOf(d[2], COL_WORDS[d[1]] || '')]));
   for (const l of looks.results) {
     const w = byPf.get(l.pf);
     if (!w || !isDesign(l.design)) continue;
     let fams = [];
     try { fams = [...new Set(JSON.parse(l.colours || '[]').filter((c) => c.c).map((c) => famOf(c.cc, c.c)).filter(Boolean))]; } catch { /* no colours */ }
-    rows.push({ pf: l.pf, design: l.design, col: designOf(l.design)[1], rank: l.rank, section: w.section, low: w.low || 0, title: plain(String(w.title).split('|')[0]), fams, sizes: sizes.get(l.pf) || [] });
+    // its turn in a list: things and designs advance together, the first of each first
+    const i = place.get(l.pf), j = WOVEN.indexOf(l.design);
+    rows.push({ pf: l.pf, design: l.design, col: designOf(l.design)[1], rank: l.rank, turn: (i + j) * 100000 + i, section: w.section, low: w.low || 0, tw: thingWords.get(l.pf), dw: designWords.get(l.design), fams, sizes: sizes.get(l.pf) || [] });
   }
-  rows.sort((a, b) => a.rank - b.rank || a.pf - b.pf);
-  return { rows };
+  rows.sort((a, b) => a.turn - b.turn);
+  return { rows, things };
 }
 // the light products of some of the index's rows, in the rows' order
 async function lightsOf(env, rows, fam = '') {
@@ -157,14 +186,18 @@ const sizedDept = (dep) => WORN.has(dep);
 export async function soldList(env, { section = '', col = '', design = '', colour = '', size = '', q = '', order = '', page = 1, per = PER_PAGE } = {}) {
   const { rows } = await soldIndex(env);
   const dep = SECTIONS.some(([k]) => k === section) ? section : '', group = col || (dep ? '' : section), own = designsIn(group), one = design ? (isDesign(design) ? design : '-') : '';
-  const words = q ? plain(q) : '', named = q ? DESIGNS.filter((d) => plain(d[2]).includes(words)).map((d) => d[0]) : [];
-  const fam = FAMILIES.includes(colour) ? colour : colour ? '-' : '';
+  // what was looked for, word by word: a colour's name narrows by colour (unless one is chosen already); every other
+  // word must begin a word of the thing, of its department, of the design or of its collection
+  const asked = q ? plain(q).replace(/[’'`]/g, '').split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter((w) => w.length > 1) : [];
+  const hue = FAMILIES.includes(colour) ? '' : asked.map(famNamed).find(Boolean) || '', words = asked.filter((w) => !(hue && famNamed(w) === hue));
+  const fam = FAMILIES.includes(colour) ? colour : colour ? '-' : hue;
+  const meets = (r, word) => r.tw.some((x) => x.startsWith(word)) || r.dw.some((x) => x.startsWith(word));
   const tests = { dep: (r) => !dep || r.section === dep, col: (r) => !own.length || own.includes(r.design), design: (r) => !one || r.design === one, colour: (r) => !fam || r.fams.includes(fam),
-    size: (r) => !size || r.sizes.includes(size), q: (r) => !q || r.title.includes(words) || named.includes(r.design) };
+    size: (r) => !size || r.sizes.includes(size), q: (r) => (q && !asked.length ? false : words.every((word) => meets(r, word))) };
   const pass = (r, ...skip) => Object.entries(tests).every(([k, test]) => skip.includes(k) || test(r));
   const count = (keys, ...skip) => { const m = new Map(); for (const r of rows) if (pass(r, ...skip)) for (const k of [].concat(keys(r))) m.set(k, (m.get(k) || 0) + 1); return m; };
   const found = rows.filter((r) => pass(r));
-  if (order === 'pret-mic') found.sort((a, b) => a.low - b.low || a.rank - b.rank); else if (order === 'pret-mare') found.sort((a, b) => b.low - a.low || a.rank - b.rank);
+  if (order === 'pret-mic') found.sort((a, b) => a.low - b.low || a.turn - b.turn); else if (order === 'pret-mare') found.sort((a, b) => b.low - a.low || a.turn - b.turn);
   const total = found.length, pages = Math.max(1, Math.ceil(total / per)), at = Math.min(pages, Math.max(1, Math.floor(Number(page)) || 1));
   const facets = { deps: count((r) => r.section, 'dep'), cols: count((r) => r.col, 'col', 'design'), designs: count((r) => r.design, 'design', 'col'), colours: count((r) => r.fams, 'colour'), sizes: sizedDept(dep) ? count((r) => r.sizes, 'size') : new Map() };
   return { list: await lightsOf(env, found.slice((at - 1) * per, at * per), fam), total, page: at, pages, per, facets };
@@ -182,8 +215,9 @@ export async function soldStats(env, fresh = false) {
 // another of the school's designs. { depts: [{ section, n, p }], hero: [p], picks: [p] }
 const HERO = [['tricouri', 'varsity'], ['hanorace', 'motto'], ['cani', 't-bear']];
 export async function soldShowcase(env, picks = 8) {
-  const { rows } = await soldIndex(env), firstOf = new Map(), things = [];
-  for (const r of rows) { if (!firstOf.has(r.section)) firstOf.set(r.section, r); if (!things.includes(r.pf)) things.push(r.pf); }
+  const { rows, things: all } = await soldIndex(env), firstOf = new Map(), have = new Set(rows.map((r) => r.pf)), things = all.filter((pf) => have.has(pf));
+  // a department is shown by its first thing in its first design
+  for (const r of [...rows].sort((a, b) => a.rank - b.rank)) if (!firstOf.has(r.section)) firstOf.set(r.section, r);
   const look = (pf, design) => rows.find((r) => r.pf === pf && r.design === design) || rows.find((r) => r.pf === pf);
   const school = DESIGNS.filter((d) => d[1] === 'ibsb').map((d) => d[0]), top = things.slice(0, picks).map((pf, n) => look(pf, school[n % school.length]));
   const hero = [];

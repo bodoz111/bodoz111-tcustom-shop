@@ -17,11 +17,11 @@
 .shot { position: relative; display: block; border-radius: var(--r-l); background: var(--chalk); overflow: hidden; }
 .shot img.ph { mix-blend-mode: multiply; }
 
-/* A design's label: its collection's crest and its name, like the label sewn in a collar. The one mark every card
-   and every product page carries. */
+/* A design's label, on a product's picture: its collection's crest, its name and its house, like the label sewn in a collar. */
 .tag { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 3px 9px 3px 6px; border-radius: 7px; background: var(--paper); color: var(--navy); box-shadow: 0 0 0 1px rgba(20, 33, 61, .1), 0 1px 2px rgba(20, 33, 61, .08); font-size: 12px; font-stretch: 76%; font-weight: 750; letter-spacing: .035em; line-height: 1.15; text-transform: uppercase; }
 .tag .crest { width: 16px; height: 16px; }
 .tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag > i { flex: none; padding-left: 7px; border-left: 1px solid var(--line-2); font-style: normal; font-weight: 600; color: var(--soft); }
 
 /* A design's thumbnail: its art on a tile in its collection's ground */
 .art { position: relative; display: block; aspect-ratio: 1 / 1; border-radius: var(--r-m); background: var(--chalk); overflow: hidden; }
@@ -43,17 +43,26 @@
 .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .card-top { position: relative; }
-.card-top .tag { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 20px); pointer-events: none; }
 .card .shot img.ph { transition: transform .2s ease; }
 .card:hover .shot img.ph { transform: scale(1.03); }
 .dots { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 2px; }
 .dot { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; }
 .dot::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(20, 33, 61, .28); }
 .dot.on::before { box-shadow: inset 0 0 0 1px rgba(20, 33, 61, .28), 0 0 0 2px var(--chalk), 0 0 0 3.5px var(--navy); }
-.card-text { display: flex; flex-direction: column; gap: 3px; padding: 0 2px; }
-.card-text strong { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.card:hover .card-text strong { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
-.card-price { font-size: 16px; font-weight: 700; }
+.card-text { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
+.card-design { display: flex; align-items: flex-start; gap: 7px; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.card-design .crest { width: 18px; height: 18px; margin-top: 1.5px; }
+.card-design b { font-weight: 700; }
+.card-design i { font-style: normal; font-weight: 500; color: var(--soft); }
+.card-thing { font-size: 15px; line-height: 1.3; color: var(--soft); overflow-wrap: anywhere; }
+.card-price { margin-top: 4px; font-size: 16px; font-weight: 700; }
+.card:hover .card-design b { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+/* where a list shows one design, the thing tells the cards apart: it comes first */
+.card.by-thing .card-thing { order: -1; font-size: 16px; font-weight: 700; color: var(--navy); }
+.card.by-thing .card-design { font-size: 15px; color: var(--soft); }
+.card.by-thing .card-design b { font-weight: 500; text-decoration: none; }
+.card.by-thing .card-design .crest { width: 16px; height: 16px; }
+.card.by-thing:hover .card-thing { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 
 /* how many pieces: on a product's page and on each line of the basket */
 .qty { display: inline-flex; align-items: center; border: 1.5px solid var(--line-2); border-radius: var(--r-s); }
@@ -97,11 +106,13 @@
 @media (max-width: 1000px) {
   /* on phones the trail keeps only the ways back: the page's own name stands right under it */
   .trail span[aria-current], .trail span:nth-last-child(2) { display: none; }
-  .grid, .grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
+  .grid, .grid.four { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 16px; }
   .card { gap: 9px; }
-  .card-top .tag { left: 7px; top: 7px; max-width: calc(100% - 14px); font-size: 11px; }
   .dots { left: 3px; bottom: 3px; gap: 0; }
-  .card-text strong, .card-price { font-size: 15px; }
+  .card-design, .card.by-thing .card-thing, .card-price { font-size: 15px; }
+  .card-thing, .card.by-thing .card-design { font-size: 14px; }
+  .card-design { gap: 6px; }
+  .card-design .crest { width: 16px; height: 16px; }
   .block { gap: 20px; }
   .block-head p { font-size: 16px; }
   .picks { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
@@ -109,5 +120,5 @@
   .trust.wide { grid-template-columns: minmax(0, 1fr); }
   .trust-band .wrap { padding-top: 26px; padding-bottom: 30px; }
 }
-@media (max-width: 380px) { .card-top .tag { left: 6px; top: 6px; max-width: calc(100% - 12px); min-height: 22px; padding: 2px 6px 2px 4px; font-size: 10px; font-stretch: 70%; letter-spacing: .02em; } .card-top .tag .crest { width: 13px; height: 13px; } }
+@media (max-width: 700px) { .grid, .grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; } }
 @media (prefers-reduced-motion: reduce) { .card .shot img.ph, .pick .art { transition: none; } .card:hover .shot img.ph { transform: none; } }
