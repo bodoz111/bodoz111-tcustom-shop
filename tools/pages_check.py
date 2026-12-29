@@ -35,8 +35,9 @@ with sync_playwright() as p:
             else: pg.goto(BASE + at)
             pg.wait_for_load_state('networkidle'); pg.evaluate('document.fonts.ready'); pg.wait_for_timeout(250)
             # pictures further down load when they come near the screen: the page is walked once, top to bottom
-            pg.evaluate('''async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } window.scrollTo(0, 0); await Promise.all([...document.images].map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))); }'''); pg.wait_for_timeout(150)
-            broken = pg.evaluate('[...document.images].filter((i) => !i.naturalWidth).map((i) => i.getAttribute("src"))')
+            # (a picture inside something not shown at this width is never fetched, and is not waited for)
+            pg.evaluate('''async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } window.scrollTo(0, 0); await Promise.all([...document.images].filter((i) => i.getClientRects().length).map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))); }'''); pg.wait_for_timeout(150)
+            broken = pg.evaluate('[...document.images].filter((i) => i.getClientRects().length && !i.naturalWidth).map((i) => i.getAttribute("src"))')
             r = pg.evaluate(PROBE); fonts = pg.evaluate('[...document.fonts].filter(f => f.status === "loaded").map(f => f.family).filter((x, n, a) => a.indexOf(x) === n)')
             bad = {k: v for k, v in r.items() if v}
             if errors: bad['errors'] = errors[:4]
@@ -49,7 +50,7 @@ with sync_playwright() as p:
             # the phone's menu and the filters' sheet open over the page and stay inside the screen
             pg.goto(BASE + '/'); pg.click('.menu-btn'); pg.wait_for_timeout(150); report[f'menu-{w}'] = {'open': pg.locator('#drawer .drawer-in').is_visible(), 'wider': pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')}; pg.screenshot(path=f'shots/menu-{w}.png')
             pg.goto(BASE + '/shop/t-shirts'); pg.click('[data-facets-open]'); pg.wait_for_timeout(150); report[f'filters-{w}'] = {'open': pg.locator('.facets.open form').is_visible(), 'wider': pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')}; pg.screenshot(path=f'shots/filters-{w}.png')
-            pg.goto(BASE + '/shop/all'); pg.click('.find-btn'); pg.wait_for_timeout(150); report[f'search-{w}'] = {'open': pg.locator('.find input').is_visible(), 'wider': pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')}; pg.screenshot(path=f'shots/search-{w}.png')
+            pg.goto(BASE + '/shop/all'); pg.click('.find-btn'); pg.wait_for_timeout(150); report[f'seek-{w}'] = {'open': pg.locator('.find input').is_visible(), 'wider': pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')}; pg.screenshot(path=f'shots/seek-{w}.png')
         ctx.close()
     b.close()
 print(json.dumps(report, ensure_ascii=False, indent=1))

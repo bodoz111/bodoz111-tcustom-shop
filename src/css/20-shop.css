@@ -61,6 +61,21 @@
 .qty button:hover { background: var(--chalk); }
 .qty input { width: 36px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 16px; font-weight: 650; text-align: center; }
 
+/* On phones the page's main button waits in a bar at the bottom of the screen, with the price beside it: "Add to
+   basket" on a product's page, "Pay by card" in the basket. */
+.buybar { display: none; }
+@media (max-width: 1000px) {
+  .buybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 8px var(--edge) calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--navy); color: #FFFFFF; box-shadow: 0 -10px 24px -14px rgba(0, 0, 0, .5); }
+  .buybar p { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+  .buybar strong { font-family: var(--sans); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+  .buybar small { font-size: 13px; color: #C9CEDA; }
+  .buybar.pay p { flex-direction: column-reverse; }
+  .buybar .btn { min-height: 52px; padding: 0 22px; background: var(--gold); color: var(--navy); }
+  .buybar .btn[disabled] { background: rgba(255, 255, 255, .22); color: #C9CEDA; }
+  body:has(.buybar) .foot { padding-bottom: 84px; }
+}
+@media (max-width: 420px) { .buybar .btn { padding: 0 16px; } }
+
 /* blocks of a page: a title, sometimes a line and a link beside it */
 .block { display: flex; flex-direction: column; gap: 28px; padding-top: var(--sec); padding-bottom: var(--sec); }
 .block h2 { font-size: clamp(30px, 3.6vw, 46px); }
@@ -80,6 +95,8 @@
 
 @media (min-width: 1500px) { .lst .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 1000px) {
+  /* on phones the trail keeps only the ways back: the page's own name stands right under it */
+  .trail span[aria-current], .trail span:nth-last-child(2) { display: none; }
   .grid, .grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
   .card { gap: 9px; }
   .card-top .tag { left: 7px; top: 7px; max-width: calc(100% - 14px); font-size: 11px; }
@@ -92,4 +109,5 @@
   .trust.wide { grid-template-columns: minmax(0, 1fr); }
   .trust-band .wrap { padding-top: 26px; padding-bottom: 30px; }
 }
+@media (max-width: 380px) { .card-top .tag { left: 6px; top: 6px; max-width: calc(100% - 12px); min-height: 22px; padding: 2px 6px 2px 4px; font-size: 10px; font-stretch: 70%; letter-spacing: .02em; } .card-top .tag .crest { width: 13px; height: 13px; } }
 @media (prefers-reduced-motion: reduce) { .card .shot img.ph, .pick .art { transition: none; } .card:hover .shot img.ph { transform: none; } }

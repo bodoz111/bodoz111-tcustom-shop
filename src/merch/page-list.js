@@ -95,7 +95,7 @@ ${fams.map((k) => opt('culoare', k, k === s.colour, `<i class="sw" style="--c:${
   // ---- a collection's own head: its crest, what it is, and its designs to pick from
   const rail = (col) => DESIGNS.filter((d) => d[1] === col).map((d) => `<a class="pick${s.design === d[0] ? ' on' : ''}" href="${to({ design: s.design === d[0] ? '' : d[0], col })}"${s.design === d[0] ? ' aria-current="true"' : ''}>${art(d[0])}<span>${esc(d[2])}</span></a>`).join('');
   const head = colPage === 'case' ? `<header class="lst-head col col-case">
-<div class="lst-title"><h1 class="display">${esc(title)}</h1><p>${t.colLead.case}</p></div>
+<div class="lst-title"><div><h1 class="display">${esc(title)}</h1><p>${t.colLead.case}</p></div></div>
 <div class="houses">${HOUSES.map((k) => `<a class="house house-${k}" href="${esc(listAddress(lang, { col: k }))}"><img src="/assets/img/${CRESTS[k]}" alt="" width="96" height="100" loading="lazy"><strong class="display">${esc(sectionName(k, lang))}</strong><span>${t.designsN(DESIGNS.filter((d) => d[1] === k).length)}</span></a>`).join('')}</div>
 </header>` : colPage ? `<header class="lst-head col col-${colPage}">
 <div class="lst-title"><img class="lst-crest" src="/assets/img/${CRESTS[colPage]}" alt="${colPage === 'ibsb' ? t.crestAlt : esc(t.houseAlt(title))}" width="96" height="100"><div><h1 class="display">${esc(title)}</h1><p>${t.colLead[colPage]}</p></div></div>
