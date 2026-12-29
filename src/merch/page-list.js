@@ -67,15 +67,17 @@ export function listPage(lang, found, state) {
 ${opt('dep', '', !s.dep, `<span>${navName('toate', lang)}</span>`, sum(f.deps))}
 ${deps.map((k) => opt('dep', k, k === s.dep, `<span>${esc(sectionName(k, lang))}</span>`, f.deps.get(k) || 0)).join('\n')}
 </fieldset>`;
-  const group = (col) => `${opt('design', `c:${col}`, !s.design && s.col === col, `${crest(col, 24)}<span>${esc(sectionName(col, lang))}</span>`, f.cols.get(col) || 0)}
-${DESIGNS.filter((d) => d[1] === col).map((d) => opt('design', d[0], s.design === d[0], `${art(d[0], { small: true })}<span>${esc(d[2])}</span>`, f.designs.get(d[0]) || 0)).join('\n')}`;
+  // a collection and its designs: only the ones the other filters leave something of (and the one chosen)
+  const group = (col) => { const on = !s.design && s.col === col, mine = DESIGNS.filter((d) => d[1] === col && (f.designs.get(d[0]) || s.design === d[0]));
+    return f.cols.get(col) || on || mine.length ? `<div class="facet-col">${opt('design', `c:${col}`, on, `${crest(col, 24)}<span>${esc(sectionName(col, lang))}</span>`, f.cols.get(col) || 0)}
+${mine.map((d) => opt('design', d[0], s.design === d[0], `${art(d[0], { small: true })}<span>${esc(d[2])}</span>`, f.designs.get(d[0]) || 0)).join('\n')}</div>` : ''; };
   const houses = HOUSES.reduce((a, k) => a + (f.cols.get(k) || 0), 0);
   const designBox = `<fieldset class="facet designs"><legend>${t.fDesign}</legend>
 <div class="facet-scroll">
 ${opt('design', '', !s.design && !s.col, `<span>${t.allDesigns}</span>`, sum(f.cols))}
-<div class="facet-col">${group('ibsb')}</div>
-<div class="facet-col">${opt('design', 'c:case', !s.design && s.col === 'case', `<span class="crests">${HOUSES.map((k) => crest(k, 18)).join('')}</span><span>${esc(sectionName('case', lang))}</span>`, houses)}</div>
-${HOUSES.map((k) => `<div class="facet-col">${group(k)}</div>`).join('\n')}
+${group('ibsb')}
+${houses || s.col === 'case' ? `<div class="facet-col">${opt('design', 'c:case', !s.design && s.col === 'case', `<span class="crests">${HOUSES.map((k) => crest(k, 18)).join('')}</span><span>${esc(sectionName('case', lang))}</span>`, houses)}</div>` : ''}
+${HOUSES.map(group).join('\n')}
 </div>
 </fieldset>`;
   const fams = FAMILIES.filter((k) => f.colours.get(k) || k === s.colour);

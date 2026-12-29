@@ -62,5 +62,7 @@ select { -webkit-appearance: none; appearance: none; padding-right: 40px; backgr
 ::placeholder { color: var(--faint); opacity: 1; }
 input[type=checkbox], input[type=radio] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--navy); }
 
+/* a wide screen gets a wider page: four products in a row stay large */
+@media (min-width: 1640px) { :root { --wrap: 1520px; --edge: 40px; } }
 @media (max-width: 1000px) { :root { --edge: 20px; --sec: 44px; } }
 @media (max-width: 420px) { .btn.big { width: 100%; } }
