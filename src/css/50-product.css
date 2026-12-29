@@ -1,39 +1,109 @@
-/* ---- a product's page (src/merch/page-product.js) ---- */
-/* a choice: a size, a place for a name, a department */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 14px; border: 1.5px solid var(--line-2); border-radius: var(--r-s); font-size: 14.5px; font-weight: 700; line-height: 1.1; white-space: nowrap; cursor: pointer; }
-.chip:hover { background: var(--chalk); }
-.chip.on, .chip:has(input:checked) { background: var(--navy); color: #FFFFFF; }
-.chip:has(input:focus-visible) { outline: 3px solid var(--navy); outline-offset: 2px; }
-.chip input { position: absolute; opacity: 0; pointer-events: none; }
-/* a colour is a round swatch; its name stands in the line above */
-.chips.colours { gap: 10px; }
-.chips.colours .chip { width: 46px; min-height: 46px; padding: 0; border: 0; border-radius: 50%; background: none; }
-.chip .dot { width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--navy); }
-.chips.colours .chip.on .dot { box-shadow: inset 0 0 0 1.5px var(--navy), 0 0 0 3px #FFFFFF, 0 0 0 5px var(--navy); }
-.pp { display: grid; grid-template-columns: 1.1fr .9fr; gap: 64px; align-items: start; }
-.pp-pics { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.pp-pics > .shot { border-radius: 8px; }
-.thumbs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+/* ---- a product's page (src/merch/page-product.js) ----
+   Wide: the pictures on the left, staying in view while the choices on the right are longer; the choices in the
+   order a buyer makes them. Phone: the picture, the choices, and a bar with the price and the button that stays at
+   the bottom of the screen. */
+.pp-page { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; padding-bottom: 28px; }
+.pp { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 56px; align-items: start; }
+.pp-pics { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* the picture carries the design's label, as every card does */
+.pp-pics > .shot .tag { position: absolute; left: 14px; top: 14px; max-width: calc(100% - 28px); min-height: 32px; padding: 4px 12px 4px 8px; border-radius: 8px; font-size: 13.5px; pointer-events: none; }
+.pp-pics > .shot .tag .crest { width: 20px; height: 20px; }
+.thumbs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .thumbs button { padding: 0; border: 0; border-radius: var(--r-m); background: var(--chalk); overflow: hidden; cursor: pointer; }
-.thumbs button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--navy); }
-.pp-buy { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.pp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 12px; }
-.pp-head .eyebrow { flex: 1 1 100%; font-size: 12px; }
-.pp-head h1 { flex: 1 1 100%; font-size: clamp(34px, 3.8vw, 48px); line-height: 1.02; }
-.pp-head .ptag { font-family: var(--sans); font-size: 30px; font-weight: 650; letter-spacing: 0; line-height: 1.1; white-space: nowrap; }
-.pp-head .s { font-size: 14px; }
-.gives { display: flex; align-items: flex-start; gap: 12px; padding: 13px 15px; border: 1.5px solid var(--gold); border-radius: var(--r-m); font-size: 15px; line-height: 1.45; }
-.gives svg { flex: none; margin-top: 1px; color: var(--brick); }
+.thumbs img { mix-blend-mode: multiply; }
+.thumbs button:hover { box-shadow: 0 0 0 2px var(--line-2); }
+.thumbs button[aria-pressed=true] { box-shadow: 0 0 0 2.5px var(--navy); }
+
+.pp-buy { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+/* what it is and what it costs: the collection, the thing with its design, the price, the tenth it gives */
+.pp-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pp-col { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: -10px; color: var(--soft); font-size: 15px; font-weight: 600; }
+a.pp-col:hover { color: var(--navy); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.pp-head h1 { font-size: clamp(34px, 3.7vw, 52px); overflow-wrap: anywhere; }
+.pp-with { display: block; margin-top: 10px; color: var(--soft); font-size: 18px; font-stretch: 100%; font-weight: 500; letter-spacing: 0; line-height: 1.3; text-transform: none; }
+.pp-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-top: 16px; }
+.ptag { font-size: 32px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+.gives { display: flex; align-items: flex-start; gap: 9px; margin-top: 8px; font-size: 14.5px; line-height: 1.45; color: var(--soft); }
+.gives svg { flex: none; margin-top: 2px; color: var(--brick); }
+.gives strong { color: var(--navy); font-variant-numeric: tabular-nums; }
+
+/* a choice: its name and what is chosen on one line, the ways to choose under it */
 .opt { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
-.opt > p, .opt > legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; width: 100%; }
-.opt > p strong, .opt > legend strong, .opt > label strong { font-size: 14.5px; font-weight: 700; line-height: 1.3; }
-.opt > p span, .opt > legend span { font-size: 14.5px; color: var(--soft); }
+.opt > p, .opt > legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; width: 100%; font-size: 15.5px; }
+.opt > p strong, .opt > legend strong, .opt > label strong { font-weight: 700; }
+.opt > p span, .opt > legend span { color: var(--soft); }
 .opt > legend { margin-bottom: 10px; }
 .opt > legend .guide-link { margin-left: auto; font-size: 14.5px; }
 .opt > legend:has(.guide-link) { align-items: center; margin-bottom: 2px; }
-.chips.sizes .chip { min-width: 52px; min-height: 48px; font-size: 13px; }
-/* "Make it yours": the prints a buyer may add and the name, each in a lined box with its title on the line */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 52px; min-height: 48px; padding: 0 14px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--line-2); font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.chip:hover { box-shadow: inset 0 0 0 1.5px var(--navy); }
+.chip.on, .chip:has(input:checked) { background: var(--navy); color: #FFFFFF; box-shadow: none; }
+.chip:has(input:focus-visible) { outline: 3px solid var(--navy); outline-offset: 2px; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+/* a colour is a round swatch; its name stands in the line above */
+.chips.colours { gap: 4px; margin-left: -5px; }
+.chips.colours .chip { width: 48px; min-width: 0; padding: 0; border-radius: 50%; background: none; box-shadow: none; }
+.hue { width: 34px; height: 34px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(20, 33, 61, .3); }
+.chips.colours .chip:hover .hue { box-shadow: inset 0 0 0 1px rgba(20, 33, 61, .3), 0 0 0 3px var(--paper), 0 0 0 4.5px var(--line-2); }
+.chips.colours .chip.on .hue { box-shadow: inset 0 0 0 1px rgba(20, 33, 61, .3), 0 0 0 3px var(--paper), 0 0 0 5px var(--navy); }
+/* a size that must still be chosen */
+.opt[data-sizes].want .chip:not(:has(input:checked)) { box-shadow: inset 0 0 0 1.5px var(--brick); }
+.opt[data-sizes] .msg { font-size: 15px; }
+
+/* The design chooser: tabs by collection (radio buttons, so it needs no script), and the open collection's designs
+   as thumbnails with their names; the one this page shows wears a ring and a tick. */
+.dz-box { align-items: stretch; }
+.dz-hint { margin-top: -6px; }
+.dz { position: relative; display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.dz-r { position: absolute; opacity: 0; pointer-events: none; }
+.dz-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px 0 11px; border-radius: 22px; background: var(--chalk); font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.dz-tab:hover { background: var(--chalk-2); }
+.dz-r:checked + .dz-tab { background: var(--navy); color: #FFFFFF; }
+.dz-r:focus-visible + .dz-tab { outline: 3px solid var(--navy); outline-offset: 2px; }
+.dz-panel { display: none; flex: 1 1 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 10px; padding-top: 6px; }
+.dz-panel.open, #dz-ibsb:checked ~ #dzp-ibsb, #dz-transilvania:checked ~ #dzp-transilvania, #dz-muntenia:checked ~ #dzp-muntenia, #dz-dobrogea:checked ~ #dzp-dobrogea { display: grid; }
+.dz-panel .pick { font-size: 14px; }
+/* the ring of the design this page shows stands off its tile, so it shows on a navy tile too */
+.dz-panel .pick.on .art { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--navy); }
+.dz-panel .pick:not(.on) { color: var(--soft); }
+.dz-panel .pick:hover { color: var(--navy); }
+
+/* how many, the button, and the four facts about buying */
+.pp-go { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px 12px; align-items: center; }
+.pp-go .qty { border-radius: var(--r-m); }
+.pp-go .qty button, .pp-go .qty input { height: 55px; }
+.pp-go .qty button { width: 46px; }
+.pp-go > .trust, .pp-go > .note { grid-column: 1 / -1; }
+.pp-go > .trust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pp-go .note { display: none; font-size: 14.5px; color: var(--soft); }
+.pp-go .note strong { color: var(--navy); }
+.buybar { display: none; }
+
+/* description, sizes and delivery: lines that open */
+.more details { border-top: 1px solid var(--line); }
+.more details:last-child { border-bottom: 1px solid var(--line); }
+.more summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 58px; font-size: 16.5px; font-weight: 700; list-style: none; cursor: pointer; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after { content: '+'; flex: none; width: 24px; font-size: 24px; font-weight: 400; line-height: 1; text-align: center; }
+.more details[open] summary::after { content: '−'; }
+.more details > div { display: flex; flex-direction: column; gap: 10px; padding-bottom: 22px; font-size: 16px; line-height: 1.55; color: var(--soft); }
+.more details > div > * { min-width: 0; }
+.more details > div > p, .more .specs li { overflow-wrap: anywhere; }
+.more .specs { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; font-size: 15.5px; }
+.more .specs li { position: relative; padding-left: 26px; }
+.more .specs li::before { content: ''; position: absolute; left: 4px; top: .42em; width: 10px; height: 5px; border-left: 2px solid var(--navy); border-bottom: 2px solid var(--navy); transform: rotate(-45deg); }
+.more .guide h3 { margin-top: 12px; font-size: 15.5px; color: var(--navy); }
+.more .guide .scroll { overflow-x: auto; }
+.sizes-t { width: 100%; border-collapse: collapse; font-size: 15px; color: var(--navy); font-variant-numeric: tabular-nums; }
+.sizes-t th, .sizes-t td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.sizes-t thead th { font-size: 13.5px; font-weight: 600; color: var(--soft); white-space: normal; }
+.sizes-t tbody th { font-weight: 700; }
+.pp-also { padding-top: 44px; }
+/* the four facts stand beside the button here: the band that closes the shop's other pages would say them twice */
+.pp-page ~ .trust-band { display: none; }
+
+/* "Make it yours" (prints a buyer may add, a name of the buyer's own): each in a lined box with its title on the line */
 .opt.adds, .opt.text { align-items: stretch; gap: 4px; padding: 14px 18px 16px; border: 1.5px solid var(--line); border-radius: var(--r-m); }
 .opt.adds > legend, .opt.text > legend { width: auto; margin: 0; padding: 0 8px; }
 .opt.text > .text-h { display: none; }
@@ -60,48 +130,44 @@
 .opt.text .shows figure:not([data-shown=b]):not([data-shown=c]) svg { height: 96px; }
 .opt.text .text-show.dark svg { fill: #FFFFFF; }
 .opt.text .shows figcaption { font-size: 13px; color: var(--soft); }
-.pp-go { display: flex; flex-direction: column; gap: 18px; }
-.pp-go .btn { align-self: stretch; }
-.pp-go .note { font-size: 14.5px; color: var(--soft); }
-.pp-go .note strong { color: var(--navy); }
-.buybar { display: none; }
-/* description, sizes and delivery: lines that open */
-.more details { border-top: 1px solid var(--line); }
-.more details:last-child { border-bottom: 1px solid var(--line); }
-.more summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; font-size: 14.5px; font-weight: 700; line-height: 1.3; list-style: none; cursor: pointer; }
-.more summary::-webkit-details-marker { display: none; }
-.more summary::after { content: '+'; flex: none; width: 24px; font-size: 22px; font-weight: 400; letter-spacing: 0; line-height: 1; text-align: center; }
-.more details[open] summary::after { content: '−'; }
-.more details > div { display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; font-size: 15.5px; line-height: 1.55; color: var(--soft); }
-.more details > div > * { min-width: 0; }
-.more details > div > p, .more .specs li { overflow-wrap: anywhere; }
-.more .specs { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; font-size: 15px; }
-.more .specs li { position: relative; padding-left: 26px; }
-.more .specs li::before { content: ''; position: absolute; left: 4px; top: .42em; width: 10px; height: 5px; border-left: 2px solid var(--brick); border-bottom: 2px solid var(--brick); transform: rotate(-45deg); }
-.more .guide h3 { margin-top: 12px; font-size: 15px; color: var(--navy); }
-.more .guide .scroll { overflow-x: auto; }
-.sizes-t { width: 100%; border-collapse: collapse; font-size: 15px; color: var(--navy); }
-.sizes-t th, .sizes-t td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-.sizes-t thead th { font-size: 13px; font-weight: 600; color: var(--soft); white-space: normal; }
-.sizes-t tbody th { font-weight: 700; }
 
+@media (min-width: 1001px) {
+  /* the pictures stay whole in a low window: the large one gives way, the small ones stay in reach */
+  .pp-pics > .shot .ph { max-height: calc(100vh - 150px); min-height: 320px; }
+}
 @media (max-width: 1000px) {
-  .trail span[aria-current], .trail span:nth-last-child(2) { display: none; }
-  .pp, .cart-cols { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  .thumbs { gap: 8px; }
-  .trust:not(.wide) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
-  .trust:not(.wide) li { gap: 10px; }
-  .trust:not(.wide) .rest { display: none; }
+  .pp-page { padding-bottom: 12px; }
+  .pp-page .trail span[aria-current], .pp-page .trail span:nth-last-child(2) { display: none; }
+  .pp { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .pp-pics { position: static; }
+  .pp-pics > .shot .tag { left: 10px; top: 10px; }
+  .thumbs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .pp-buy { gap: 24px; }
+  .pp-col { margin-top: -6px; }
+  .pp-with { font-size: 17px; }
+  .ptag { font-size: 28px; }
+  .dz-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
   /* the page's button gives way to a bar that stays at the bottom of the screen, with the price */
-  .pp-go > .btn, .cart-sum > .btn[data-pay] { display: none; }
+  .pp-go { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 18px; }
+  .pp-go > .btn { display: none; }
+  .pp-go > .trust { width: 100%; gap: 14px 12px; }
+  .pp-go > .trust li { gap: 10px; }
+  .pp-go > .trust .rest { display: none; }
+  .pp-go .note { display: block; }
   .buybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 8px var(--edge); padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--navy); color: #FFFFFF; box-shadow: 0 -10px 24px -14px rgba(0, 0, 0, .5); }
   .buybar p { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-  .buybar strong { font-family: var(--sans); font-size: 20px; font-weight: 650; letter-spacing: 0; white-space: nowrap; }
+  .buybar strong { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .buybar small { font-size: 13px; color: #C9CEDA; }
   .buybar.pay p { flex-direction: column-reverse; }
-  .buybar .btn { min-height: 52px; padding: 0 22px; border-color: #FFFFFF; background: #FFFFFF; color: var(--navy); }
-  .buybar .btn[disabled] { border-color: transparent; background: rgba(246, 241, 231, .25); color: #C9CEDA; }
+  .buybar .btn { min-height: 52px; padding: 0 22px; background: var(--gold); color: var(--navy); }
+  .buybar .btn:hover { background: var(--gold-2); }
+  .buybar .btn[disabled] { background: rgba(255, 255, 255, .25); color: #C9CEDA; }
   body:has(.buybar) .foot { padding-bottom: 84px; }
+  .pp-also { padding-top: 28px; }
+}
+@media (max-width: 480px) {
+  /* four collections: two rows of two */
+  .dz-tab { flex: 1 1 calc(50% - 4px); padding: 0 10px; }
 }
 @media (max-width: 420px) {
   .buybar .btn { padding: 0 16px; }

@@ -189,12 +189,31 @@ test('the shop’s pages show the products: lists with their pages, a product wi
   const home = await text('/shop');
   assert.match(home, /71-varsity/); assert.match(home, /house-transilvania\.png/);
   const page = await text('/shop/p/71-varsity');
-  assert.match(page, /<h1 class="display">Varsity ’00 · Unisex Staple T-Shirt<\/h1>/); assert.match(page, /data-key="71-varsity"/);
-  assert.match(page, /href="\/shop\/p\/71-stamps">Border Stamps<\/a>/); assert.match(page, /value="4001"/); assert.match(page, /varsity-navy-f1\.jpg/);
+  // the thing's name leads, with its design said beside it; the picture carries the design's label; the collection is a link
+  assert.match(page, /<h1 class="display">Unisex Staple T-Shirt <span class="pp-with">with the Varsity ’00 design<\/span><\/h1>/); assert.match(page, /data-key="71-varsity"/);
+  assert.match(page, /<img data-main class="ph main" src="\/shop\/picture\/b71\/varsity-navy-f1\.jpg\?v=1"[^>]*><span class="tag">.*?<span>Varsity ’00<\/span><\/span>/); assert.match(page, /<a class="pp-col" href="\/shop\/ibsb">/);
+  // the design chooser: a tab for each collection that has a design for this thing, the page's own collection open;
+  // each design a thumbnail that leads to the same thing with it; the page's own design is marked
+  assert.match(page, /id="dz-ibsb"[^>]* checked>/); assert.match(page, /id="dz-transilvania"[^>]*><label class="dz-tab" for="dz-transilvania">/); assert.doesNotMatch(page, /id="dz-muntenia"/);
+  assert.match(page, /<a class="pick" href="\/shop\/p\/71-stamps"><span class="art art-ibsb"><img src="\/assets\/img\/d-stamps\.webp"[^>]*><\/span><span>Border Stamps<\/span><\/a>/);
+  assert.match(page, /<a class="pick on" href="\/shop\/p\/71-varsity" aria-current="true">/);
+  // a collection that is not open asks for its thumbnails at once (a picture that waits to be seen would never load there)
+  assert.match(page, /<div class="dz-panel" id="dzp-transilvania"><a class="pick" href="\/shop\/p\/71-t-bear"><span class="art art-transilvania"><img data-art src="\/assets\/img\/d-t-bear-s\.webp" alt="" width="112" height="112"><\/span>/);
+  // the sizes in their order, each with its variant; the colours as links; what the page says of the thing
+  assert.deepEqual([...page.matchAll(/name="v" value="(\d+)"[^>]*data-s="([^"]+)"/g)].map((m) => [m[1], m[2]]), [['4000', 'S'], ['4001', 'M'], ['4002', 'L'], ['4003', '2XL']]);
+  assert.match(page, /<a class="chip" href="\/shop\/p\/71-varsity\?c=white" title="White">/); assert.match(page, /varsity-navy-f1\.jpg/);
   assert.match(page, /Printed to order in Europe by our production partner/); assert.match(page, /100% combed and ring-spun cotton/);
-  assert.doesNotMatch(page, /printful|"cost"/i);
+  assert.match(page, /<h2 class="display">More with this design<\/h2><a class="u" href="\/shop\/ibsb\?design=varsity">See everything with Varsity ’00<\/a>/); assert.match(page, /href="\/shop\/p\/19-varsity"/);
+  assert.doesNotMatch(page, /printful|"cost"|cost=/i);
+  // in Romanian, in the colour asked for: its sizes, its picture, and the other designs keep the colour
   const ro = await text('/ro/magazin/p/71-varsity?c=white');
   assert.match(ro, /Desenat de un elev IBSB/); assert.match(ro, /value="4011"/); assert.doesNotMatch(ro, /ring-spun/);
+  assert.match(ro, /<span class="pp-with">cu designul Varsity ’00<\/span>/); assert.match(ro, /varsity-white-f1\.jpg/); assert.match(ro, /<a class="pick" href="\/ro\/magazin\/p\/71-stamps\?c=white">/);
+  // a thing with one design has no chooser; one sold in a single size says the size and asks for none
+  const mug = await text('/shop/p/19-m-wing');
+  assert.match(mug, /id="dz-muntenia"/); assert.match(mug, /name="v" value="1320"/);
+  const zip = await text('/shop/p/692-varsity');
+  assert.doesNotMatch(zip, /class="dz/); assert.match(zip, /varsity-navy-b1\.jpg/);
   // a product not made (yet) sends the visitor to the list; an address of the old range is not found
   const none = await get('/shop/p/692-t-bear');
   assert.deepEqual([none.status, none.headers.get('location')], [302, `${site}/shop/all`]);
