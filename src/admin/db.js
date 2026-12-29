@@ -17,6 +17,8 @@ gone INTEGER NOT NULL DEFAULT 0, europe INTEGER, low INTEGER, listed_at TEXT NOT
   `CREATE TABLE IF NOT EXISTS wares (pf INTEGER PRIMARY KEY, section TEXT NOT NULL DEFAULT '', places TEXT, sold INTEGER NOT NULL DEFAULT 0, rank INTEGER NOT NULL DEFAULT 9999, single INTEGER NOT NULL DEFAULT 0, read_at TEXT, error TEXT)`,
   `CREATE TABLE IF NOT EXISTS looks (pf INTEGER NOT NULL, design TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'todo', rank INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, error TEXT, at TEXT, data TEXT, PRIMARY KEY (pf, design))`,
   `CREATE INDEX IF NOT EXISTS looks_turn ON looks (state, rank)`,
+  // what a card says of a partner's product: by colour, its least and greatest cost and its sizes (src/merch/sold.js)
+  `CREATE TABLE IF NOT EXISTS ware_facts (pf INTEGER PRIMARY KEY, at TEXT NOT NULL, data TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS merch_products (key TEXT PRIMARY KEY, at TEXT NOT NULL, visible INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL)`,
   // the variants of a catalogue product that are out of stock in Europe now, as a JSON list (src/merch/stock.js)
   `CREATE TABLE IF NOT EXISTS merch_stock (pf INTEGER PRIMARY KEY, at TEXT NOT NULL, out TEXT NOT NULL DEFAULT '[]')`,

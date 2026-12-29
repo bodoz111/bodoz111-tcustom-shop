@@ -5,7 +5,7 @@
 import sys, json
 from playwright.sync_api import sync_playwright
 BASE, ADMIN, ONLY = sys.argv[1], sys.argv[2], sys.argv[3:]
-PAGES = [('home', '/'), ('home-ro', '/ro'), ('list', '/shop/ibsb'), ('list-all', '/shop/all'), ('houses', '/shop/houses'), ('product', '/shop/p/hanorac'), ('product-ro', '/ro/magazin/p/hanorac'), ('basket', '/shop/basket'), ('withdrawal', '/shop/withdrawal'), ('gone', '/nope')]
+PAGES = [('home', '/'), ('home-ro', '/ro'), ('list', '/shop/ibsb'), ('list-all', '/shop/all'), ('list-2', '/shop/all?pagina=2'), ('department', '/ro/magazin/tricouri?design=stamps'), ('houses', '/shop/houses'), ('product', '/shop/p/146-varsity'), ('product-ro', '/ro/magazin/p/71-t-bear?c=white'), ('product-flat', '/shop/p/19-varsity'), ('basket', '/shop/basket'), ('withdrawal', '/shop/withdrawal'), ('gone', '/nope')]
 PROBE = '''() => {
   const w = document.documentElement.clientWidth, out = { wider: document.documentElement.scrollWidth - w, over: [], small: [], cut: [] };
   const seen = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
@@ -28,7 +28,7 @@ with sync_playwright() as p:
         for name, at in PAGES:
             if ONLY and name not in ONLY: continue
             if name == 'basket':   # something in the basket first: a size chosen and added on the product's page
-                pg.goto(BASE + '/shop/p/hanorac'); pg.locator('.chips.sizes .chip').nth(1).click(); pg.locator('input[name=o]').first.check()
+                pg.goto(BASE + '/shop/p/146-varsity'); pg.locator('.chips.sizes .chip').nth(1).click()
                 (pg.locator('.buybar .btn') if w < 1000 else pg.locator('.pp-go > .btn')).click(); pg.wait_for_url('**/shop/basket'); pg.wait_for_selector('.cart-sum', timeout=15000)
             else: pg.goto(BASE + at)
             pg.wait_for_load_state('networkidle'); pg.evaluate('document.fonts.ready'); pg.wait_for_timeout(250)

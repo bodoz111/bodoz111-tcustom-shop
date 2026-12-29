@@ -3,14 +3,13 @@
 // A row of "wares" for each product made in Europe says so; the buyer's designs are shown on them by looks.js.
 import { now } from '../admin/util.js';
 import { designKeys } from './designs.js';
+import { SECTIONS } from './range.js';
 import { catalogProduct, printFiles, sizeGuide } from './printful.js';
 import { keepStock } from './stock.js';
 import { keepCatalog } from './store.js';
 
-// the departments of the shop: key, name in Romanian, in English
-export const DEPTS = [['tricouri', 'Tricouri și topuri', 'T-shirts and tops'], ['hanorace', 'Hanorace și bluze', 'Hoodies and sweatshirts'], ['copii', 'Copii și bebeluși', 'Kids and babies'],
-  ['sepci', 'Șepci și pălării', 'Caps and hats'], ['genti', 'Genți', 'Bags'], ['cani', 'Căni și sticle', 'Mugs and bottles'], ['tech', 'Telefon și birou', 'Phone and desk'],
-  ['papetarie', 'Papetărie și stickere', 'Stationery and stickers'], ['casa', 'Pentru casă', 'Home'], ['postere', 'Postere și tablouri', 'Posters and wall art'], ['accesorii', 'Accesorii', 'Accessories']];
+// the departments of the shop (range.js): key, name in Romanian, in English
+export const DEPTS = SECTIONS;
 // clothes: a large print sits high on the chest, and only the sides that carry a print are shown
 export const WORN = new Set(['tricouri', 'hanorace', 'copii']);
 // where a buyer may add prints to the first one (the back, the sleeves)
@@ -110,6 +109,8 @@ export async function wareRead(env, ware) {
   const product = { ...got.product, print: print.print, printError: print.error, ...(guide ? { guide } : {}) };
   await keepCatalog(env, product);
   await keepStock(env, ware.pf, got.product.out || []);
+  // (what the cards say of it is made again from this reading: sold.js)
+  await env.DB.prepare(`DELETE FROM ware_facts WHERE pf = ?`).bind(ware.pf).run();
   await env.DB.prepare(`UPDATE wares SET read_at = ?, error = ? WHERE pf = ?`).bind(now(), print.ok ? null : print.error, ware.pf).run();
   return { ok: print.ok, product, error: print.error };
 }

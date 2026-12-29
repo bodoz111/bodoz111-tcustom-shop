@@ -14,7 +14,8 @@ import { pictureBytes, pictureKind } from './make.js';
 import { stripeNotice } from './orders.js';
 import { supplierNotice } from './notice.js';
 import { carryNow, carryOf } from './carry.js';
-import { SECTIONS, VAT, areaOf, darkOn, itemByKey, setOf } from './range.js';
+import { DESIGNS, SECTIONS, VAT, areaOf, darkOn, itemByKey, setOf } from './range.js';
+import { designsIn, parseKey, rateNow, soldByKeys, soldList, soldOne, soldStats } from './sold.js';
 import { inStock, outNow } from './stock.js';
 import { catalogOne, deliversTo, kept } from './store.js';
 import { stripeMode } from './stripe.js';
@@ -24,7 +25,6 @@ const sectionName = (key, lang) => { const s = SECTIONS.find(([k]) => k === key)
 // the collection a product belongs to by its design (the range says it), and whether it stands under a department,
 // a collection or "the houses", which are the three house collections together
 const colOf = (p) => itemByKey(p.key)?.col || p.col || '';
-const inSection = (p, key) => !key || p.section === key || colOf(p) === key || (key === 'case' && HOUSES.includes(colOf(p)));
 const CRESTS = { ibsb: 'ibsb-crest.png', transilvania: 'house-transilvania.png', muntenia: 'house-muntenia.png', dobrogea: 'house-dobrogea.png' };
 const plain = (text) => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -47,7 +47,7 @@ const name = productName;
 const aboutOf = (p, lang) => p.about?.[lang] || (lang === 'ro' ? null : p.about?.en) || [];
 const specsOf = (p, lang) => p.specs?.[lang] || (lang === 'ro' ? null : p.specs?.en) || [];
 // the sentence a product's page says about its logo
-const logoSaid = (p, lang) => W[lang].aboutP(logoIn(p.logo, lang));
+const logoSaid = (p, lang) => (p.logo ? W[lang].aboutP(logoIn(p.logo, lang)) : '');
 // a print the buyer may add, and what a product is chosen by ("Shape" for the patch), by name
 const addName = (a, lang) => (lang === 'ro' || !a.en ? a.ro : word(a.en, lang));
 const pickName = (p, lang) => (p.pick ? (lang === 'ro' ? p.pick[0] : word(p.pick[1], lang)) : '');
@@ -80,7 +80,7 @@ function tiles(list, lang, away) {
 const img = (src, alt, cls = 'ph') => (src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" width="800" height="800">` : `<span class="${cls} none" aria-hidden="true"></span>`);
 // what a card says on its picture: an embroidered logo, a product for children
 const marksOf = (p, lang) => [/brodat/i.test(p.logo || '') ? W[lang].embroidered : ''].filter(Boolean).map((x) => `<em class="mark">${esc(x)}</em>`).join('');
-const tile = (t, lang) => `<a class="tile" href="${PATH[lang].product(t.p.key)}${t.c && colours(t.p).length > 1 ? `?c=${colourSlug(t.c)}` : ''}"><span class="shot">${img(picture(t.p, t.c), '')}${marksOf(t.p, lang)}</span><span class="cat">${esc(sectionName(t.p.section, lang))}</span><strong>${esc(name(t.p, lang))}</strong><span class="row"><b>${from(t.mine, lang)}</b>${t.sub ? `<span class="sub">${esc(t.sub)}</span>` : ''}</span></a>`;
+const tile = (t, lang) => `<a class="tile" href="${PATH[lang].product(t.p.key)}${t.c && colours(t.p).length > 1 ? `?c=${colourSlug(t.c)}` : ''}"><span class="shot">${img(picture(t.p, t.c), '')}${marksOf(t.p, lang)}</span><span class="cat">${esc(sectionName(t.p.section, lang))}${HOUSES.includes(colOf(t.p)) ? ` · ${esc(sectionName(colOf(t.p), lang))}` : ''}</span><strong>${esc(name(t.p, lang))}</strong><span class="row"><b>${from(t.mine, lang)}</b>${t.sub ? `<span class="sub">${esc(t.sub)}</span>` : ''}</span></a>`;
 // the four things a buyer wants to know before paying, each with its pictogram
 const TRUST_ICONS = ['<path d="M2 7h11v9H2zM13 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>', '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>', '<path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2" transform="translate(0 -3)"/>', '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/>'];
 const trustOf = (lang, cls) => `<ul class="${cls}" aria-label="${W[lang].trustH}">${W[lang].trust.map(([h, p], n) => `<li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRUST_ICONS[n]}</svg><span><b>${h}</b> <span class="rest">${p}</span></span></li>`).join('')}</ul>`;
@@ -168,13 +168,14 @@ function sectionsNav(lang, list, at = '', q = '') {
 // the first page, in the brand's "Campus" direction: one product and the promise, whose collection this is, what is
 // new, the collections, where the 10% goes, who drew it
 // "causes": { list: [{ name, sum }], total, cur } once the shop has causes (src/merch/causes.js), or null
-function homePage(lang, list, away, causes = null) {
+// "stats": what the whole shop has (sold.js), where "list" is only the few products the page shows
+function homePage(lang, list, away, causes = null, stats = null) {
   const t = W[lang], path = PATH[lang], all = tiles(list, lang, away), have = SECTIONS.filter(([k]) => list.some((p) => p.section === k));
   // the page shows the shop's breadth: one product from each department before a second from any
   const bySection = have.map(([k]) => all.filter((x) => x.p.section === k && picture(x.p, x.c)).filter((x, n, arr) => arr.findIndex((y) => y.p.key === x.p.key) === n));
   const varied = Array.from({ length: Math.max(0, ...bySection.map((l) => l.length)) }, (_, n) => bySection.map((l) => l[n]).filter(Boolean)).flat();
   // the range's first product leads the page; the four under it are others
-  const hero = all.find((x) => picture(x.p, x.c)), picks = varied.filter((x) => x.p.key !== hero?.p.key).slice(0, 4), cols = COLLECTIONS.filter(([k]) => k !== 'case' && list.some((p) => colOf(p) === k));
+  const hero = all.find((x) => picture(x.p, x.c)), picks = varied.filter((x) => x.p.key !== hero?.p.key).slice(0, 4), cols = COLLECTIONS.filter(([k]) => k !== 'case' && (stats ? stats.cols[k] > 0 : list.some((p) => colOf(p) === k)));
   return { title: t.title, desc: t.desc, at: '', nav: false, paths: pathsOf((x) => x.home), main: `<section class="hero">
 <div class="wrap hero-in">
 <div class="hero-text">
@@ -205,7 +206,7 @@ ${picks.map((x) => tile(x, lang)).join('\n')}
 <section class="wrap shop-block">
 <h2 class="display">${t.sections}</h2>
 <div class="grid-cats">
-${cols.map(([k]) => `<a class="tile sec" href="${path.section(k)}"><span class="shot crest"><img class="ph" src="/assets/img/${CRESTS[k]}" alt="" loading="lazy" width="200" height="200"></span><strong>${esc(sectionName(k, lang))}</strong><span class="cat">${t.count(list.filter((p) => colOf(p) === k).length)}</span></a>`).join('\n')}
+${cols.map(([k]) => `<a class="tile sec" href="${path.section(k)}"><span class="shot crest"><img class="ph" src="/assets/img/${CRESTS[k]}" alt="" loading="lazy" width="200" height="200"></span><strong>${esc(sectionName(k, lang))}</strong><span class="cat">${t.count(stats ? stats.cols[k] : list.filter((p) => colOf(p) === k).length)}</span></a>`).join('\n')}
 </div>
 </section>` : ''}` : `<section class="wrap shop-block"><p class="shop-lead">${t.soon}</p></section>`}
 <section class="give" id="causes">
@@ -220,33 +221,37 @@ ${causes?.list.length ? `<div><ul class="give-list">${causes.list.map((c) => `<l
 </section>` };
 }
 
-function listPage(lang, list, section, params, away) {
-  const t = W[lang], path = PATH[lang], q = clean(params.get('q'), 60), colour = clean(params.get('culoare'), 30), size = clean(params.get('marime'), 20), order = clean(params.get('ordine'), 10);
-  const title = section ? sectionName(section, lang) : q ? t.found(q) : t.allProducts, here = section ? path.section(section) : path.all;
-  const base = tiles(list.filter((p) => inSection(p, section)).filter((p) => !q || plain(`${p.ro} ${p.en} ${name(p, lang)} ${p.find || ''}`).includes(plain(q))), lang, away);
-  const allColours = [...new Set(base.map((x) => x.c).filter(Boolean))], allSizes = [...new Set(base.filter((x) => !x.p.pick).flatMap((x) => x.mine.map((v) => v.s)).filter((s) => s && !/^one size$/i.test(s)))];
-  let shown = base.filter((x) => (!colour || colourSlug(x.c) === colour) && (!size || x.mine.some((v) => v.s === size)));
-  if (order === 'pret-mic') shown = [...shown].sort((a, b) => a.low - b.low); else if (order === 'pret-mare') shown = [...shown].sort((a, b) => b.low - a.low);
+// A list: the whole shop, a department, a collection, or what a search found, one page of it at a time.
+// "found": { list (light products, priced), total, page, pages } (sold.js)
+function listPage(lang, found, section, params) {
+  const t = W[lang], path = PATH[lang], q = clean(params.get('q'), 60), design = clean(params.get('design'), 24), order = clean(params.get('ordine'), 10);
+  const title = section ? sectionName(section, lang) : q ? t.found(q) : t.allProducts, here = section ? path.section(section) : path.all, shown = tiles(found.list, lang, false);
   const select = (field, label, options, chosen) => `<label>${label}<select name="${field}">${options.map(([value, text]) => `<option value="${esc(value)}"${value === chosen ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
   // a department is named for search engines the way people look for it; a search or a filtered list is not theirs to keep
   const sought = section ? t.seo[section] || title : title;
   // a collection's page carries its crest: the school's, or a house's
   const crest = CRESTS[section] ? `<img src="/assets/img/${CRESTS[section]}" alt="${section === 'ibsb' ? t.crestAlt : esc(t.houseAlt(title))}" width="200" height="200">` : '';
-  return { title: `${sought} | ${t.tail}`, desc: section ? t.seoDesc(sought) : t.desc, at: section || 'toate', q, robots: !(q || colour || size || order), ld: [trailLd([[t.shop, path.home], [title, '']])],
+  // the designs a list can be narrowed to: a collection's own, else all of them
+  const own = designsIn(section), offered = DESIGNS.filter((d) => !own.length || own.includes(d[0]));
+  // (by collection where the list has more than one: three houses have a design of the same name)
+  const groups = COLLECTIONS.filter(([k]) => k !== 'case').map(([k]) => [sectionName(k, lang), offered.filter((d) => d[1] === k)]).filter(([, of]) => of.length), option = (d) => `<option value="${d[0]}"${d[0] === design ? ' selected' : ''}>${esc(d[2])}</option>`;
+  const at = (n) => { const u = new URLSearchParams(); if (q) u.set('q', q); if (design) u.set('design', design); if (order) u.set('ordine', order); if (n > 1) u.set('pagina', String(n)); const said = u.toString(); return `${here}${said ? `?${said}` : ''}`; };
+  const pager = found.pages > 1 ? `<nav class="pager" aria-label="${t.pagesNav}">${found.page > 1 ? `<a class="btn ghost small" rel="prev" href="${esc(at(found.page - 1))}">${t.prev}</a>` : ''}<span>${t.pageOf(found.page, found.pages)}</span>${found.page < found.pages ? `<a class="btn ghost small" rel="next" href="${esc(at(found.page + 1))}">${t.next}</a>` : ''}</nav>` : '';
+  return { title: `${sought} | ${t.tail}`, desc: section ? t.seoDesc(sought) : t.desc, at: section || 'toate', q, robots: !(q || design || order || found.page > 1), ld: [trailLd([[t.shop, path.home], [title, '']])],
     paths: pathsOf((x) => (section ? x.section(section) : x.all)), main: `<section class="wrap shop-list">
 ${crumbs(lang, [[t.shop, path.home], [title, '']])}
 <div class="list-head">${crest}<h1 class="display">${esc(title)}</h1></div>
 <form class="filters" action="${here}" data-auto>
 ${q ? `<input type="hidden" name="q" value="${esc(q)}">` : ''}
-${allColours.length > 1 ? select('culoare', t.colour, [['', t.all], ...allColours.map((c) => [colourSlug(c), colourName(c, lang)])], colour) : ''}
-${allSizes.length > 1 ? select('marime', t.size, [['', t.all], ...allSizes.map((x) => [x, sizeName(x, lang)])], size) : ''}
+${offered.length > 1 ? `<label>${t.logoPick}<select name="design"><option value="">${t.allDesigns}</option>${groups.length > 1 ? groups.map(([label, of]) => `<optgroup label="${esc(label)}">${of.map(option).join('')}</optgroup>`).join('') : offered.map(option).join('')}</select></label>` : ''}
 ${select('ordine', t.order, t.orders, order)}
 <button class="btn ghost small">${t.apply}</button>
-<p class="n">${t.count(shown.length)}</p>
+<p class="n">${t.count(found.total)}</p>
 </form>
 ${shown.length ? `<div class="grid4">
 ${shown.map((x) => tile(x, lang)).join('\n')}
-</div>` : `<p class="shop-lead">${list.length ? t.none : t.soon}</p>${list.length ? `<p><a class="u" href="${path.all}">${t.noneAll}</a></p>` : ''}`}
+</div>
+${pager}` : `<p class="shop-lead">${q || design ? t.none : t.soon}</p>${q || design ? `<p><a class="u" href="${here}">${t.noneAll}</a></p>` : ''}`}
 </section>` };
 }
 
@@ -268,7 +273,7 @@ function productPage(lang, list, p, params, sent) {
   const adds = p.adds || [], plus = adds.flatMap((a) => (p.plus?.[chosen]?.[a.t] || []).map((src) => [a, src]));
   const one = mine.length === 1, sized = mine.some((v) => v.s && !/^one size$/i.test(v.s));
   // the buyer's own name and number on the back, where the product takes them and the importer has switched them on
-  const w = P[lang], dark = darkOn(itemByKey(p.key), { c: chosen }), places = sent.text ? textPlaces(p).filter((x) => x.amount > 0 && sent.text.areas[x.id]).map((x) => ({ ...x, area: sent.text.areas[x.id] })) : [];
+  const w = P[lang], dark = itemByKey(p.key) ? darkOn(itemByKey(p.key), { c: chosen }) : false, places = sent.text ? textPlaces(p).filter((x) => x.amount > 0 && sent.text.areas[x.id]).map((x) => ({ ...x, area: sent.text.areas[x.id] })) : [];
   const own = places.length ? { places, dark, cc: mine[0].cc || (dark ? '#111111' : '#FFFFFF') } : null;
   // the same product with another logo, where the range offers the choice and the shop has both
   const choices = choicesOf(p.key, sent.away).map((i) => list.find((x) => x.key === i.key)).filter(Boolean);
@@ -296,6 +301,11 @@ ${pics.length > 1 || plus.length ? `<div class="thumbs" role="group" aria-label=
 ${all.length > 1 ? `<div class="opt" role="group" aria-label="${t.colour}">
 <p><strong>${t.colour}</strong><span>${esc(colourName(chosen, lang))}</span></p>
 <div class="chips colours">${all.map((c) => `<a class="chip${c === chosen ? ' on' : ''}" href="${path.product(p.key)}?c=${colourSlug(c)}"${c === chosen ? ' aria-current="true"' : ''} title="${esc(colourName(c, lang))}"><span class="dot" aria-hidden="true" style="background:${esc(p.variants.find((v) => v.c === c)?.cc || '#000')}"></span><span class="sr">${esc(colourName(c, lang))}</span></a>`).join('')}</div>
+</div>` : ''}
+${(p.choices || []).length > 1 ? `<div class="opt" role="group" aria-label="${t.logoPick}">
+<p><strong>${t.logoPick}</strong><span>${esc(p.choices.find((x) => x.on)?.name || '')}</span></p>
+${COLLECTIONS.filter(([k]) => k !== 'case' && p.choices.some((x) => x.col === k)).map(([k]) => `<p class="s by">${esc(sectionName(k, lang))}</p>
+<div class="chips designs">${p.choices.filter((x) => x.col === k).map((x) => `<a class="chip${x.on ? ' on' : ''}" href="${path.product(x.key)}"${x.on ? ' aria-current="true"' : ''}>${esc(x.name)}</a>`).join('')}</div>`).join('\n')}
 </div>` : ''}
 ${choices.length > 1 ? `<div class="opt" role="group" aria-label="${t.logoPick}">
 <p><strong>${t.logoPick}</strong><span>${esc(itemByKey(p.key).mark)}</span></p>
@@ -337,7 +347,7 @@ ${trustOf(lang, 'trust')}
 </div>
 <div class="buybar"><p><strong data-price-too>${picked ? price(picked.amount, lang, picked.cur) : from(mine, lang)}</strong><small>${t.vatIn}</small></p><button class="btn">${t.add}</button></div>
 <div class="more">
-<details open><summary>${t.about}</summary><div><p>${esc(logoSaid(p, lang))}</p>${aboutOf(p, lang).map((x) => `<p>${esc(spaced(x))}</p>`).join('')}${specsOf(p, lang).length ? `<ul class="specs">${specsOf(p, lang).map((x) => `<li>${esc(spaced(x))}</li>`).join('')}</ul>` : ''}</div></details>
+<details open><summary>${t.about}</summary><div>${logoSaid(p, lang) ? `<p>${esc(logoSaid(p, lang))}</p>` : ''}${aboutOf(p, lang).map((x) => `<p>${esc(spaced(x))}</p>`).join('')}${specsOf(p, lang).length ? `<ul class="specs">${specsOf(p, lang).map((x) => `<li>${esc(spaced(x))}</li>`).join('')}</ul>` : ''}</div></details>
 ${p.guide ? `<details id="marimi"><summary>${WORN.has(p.section) ? t.guide : t.dims}</summary><div class="guide">${guideOf(p, lang)}</div></details>` : ''}
 <details><summary>${t.ship}</summary><div>${t.shipP.map((x) => `<p>${x}</p>`).join('')}</div></details>
 </div>
@@ -456,7 +466,10 @@ export async function shop(request, env, ctx) {
   if (!open && !(await letIn(request, env))) return api ? new Response('{"ok":false}', { status: 404, headers: { 'content-type': 'application/json' } }) : env.ASSETS.fetch(request);
   if (api) {
     if (request.method !== 'POST') return new Response('{"ok":false}', { status: 405, headers: { 'content-type': 'application/json' } });
-    const list = await products(env);
+    // the products the basket names, put together for this request (sold.js)
+    let keys = [];
+    try { keys = (JSON.parse(await request.clone().text()).items || []).map((i) => String(i?.k || '')); } catch { /* a body that cannot be read names no product */ }
+    const list = await soldByKeys(env, keys, { rate: await rateNow(env), out: await outNow(env) });
     if (path === '/api/merch/cos') return cartApi(request, env, list, home);
     if (path === '/api/merch/plata') return payApi(request, env, list, home);
     if (path === '/api/merch/text') return textApi(request);
@@ -466,6 +479,9 @@ export async function shop(request, env, ctx) {
   // the four later shops are for the rest of the Union: while the shop delivers in Romania alone they are not there
   if (!spoken(home).includes(lang)) return env.ASSETS.fetch(request);
   const list = priced(await products(env), lang, home), rest = path.slice(PATH[lang].home.length).replace(/^\//, ''), state = { open, home }, away = awayOf(request);
+  // what the shop has, for its menus (sold.js); "list" above is the old range's products, which only the feed still reads
+  const stats = await soldStats(env), nav = stats.sections.map((section) => ({ section }));
+  const listed = async (section) => { const p = url.searchParams, found = await soldList(env, { section, q: clean(p.get('q'), 60), design: clean(p.get('design'), 24), order: clean(p.get('ordine'), 10), page: p.get('pagina') }); return framed(request, env, lang, listPage(lang, { ...found, list: priced(found.list, lang, home) }, section, p), nav, state); };
   // the products feed for Google Merchant Center, in the language of the shop asked
   if (rest === 'feed.xml') return new Response(feedOf(list, lang, await carryNow(env), (await kept(env, 'curs', null))?.rate || 0, home), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': open ? 'public, max-age=3600' : 'no-store' } });
   // the names and prices of a few products, for the band the site's first page gives the shop (site.js asks for them)
@@ -473,12 +489,20 @@ export async function shop(request, env, ctx) {
     const keys = clean(url.searchParams.get('k'), 300).split(',').slice(0, 8), told = Object.fromEntries(list.filter((p) => keys.includes(p.key)).map((p) => [p.key, { name: name(p, lang), price: from(p.variants, lang) }]));
     return new Response(JSON.stringify(told), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': open ? 'public, max-age=300' : 'no-store' } });
   }
-  if (!rest) return framed(request, env, lang, homePage(lang, list, away), list, state);
-  if (path === PATH[lang].all) return framed(request, env, lang, listPage(lang, list, '', url.searchParams, away), list, state);
-  if (path === PATH[lang].cart) return framed(request, env, lang, cartPage(lang), list, state);
-  if (path === PATH[lang].thanks) return framed(request, env, lang, thanksPage(lang), list, state);
+  if (!rest) return framed(request, env, lang, homePage(lang, priced((await soldList(env, { per: 12 })).list, lang, home), away, null, stats), nav, state);
+  if (path === PATH[lang].all) return listed('');
+  if (path === PATH[lang].cart) return framed(request, env, lang, cartPage(lang), nav, state);
+  if (path === PATH[lang].thanks) return framed(request, env, lang, thanksPage(lang), nav, state);
   const section = Object.keys(SLUG[lang]).find((k) => SLUG[lang][k] === rest);
-  if (section) return framed(request, env, lang, listPage(lang, list, section, url.searchParams, away), list, state);
+  if (section) return listed(section);
+  // a product: one of the partner's things with one design on it (sold.js), whole, with the other designs it is sold with
+  const made = rest.startsWith('p/') && parseKey(rest.slice(2)) ? await soldOne(env, rest.slice(2), { rate: await rateNow(env), out: await outNow(env), choices: true }) : null;
+  if (made) {
+    const mine = priced([made], lang, home)[0], near = priced((await soldList(env, { design: made.design, per: 12 })).list, lang, home);
+    return framed(request, env, lang, productPage(lang, near, mine, url.searchParams, { nets: await carryOf(env, mine.pf), rate: await rateNow(env), home, away, text: null }), nav, state);
+  }
+  // ... one not sold just now (not made yet, or all of it out of stock): the visitor is taken to the other products
+  if (rest.startsWith('p/') && parseKey(rest.slice(2))) return Response.redirect(new URL(PATH[lang].all, url).href, 302);
   const product = rest.startsWith('p/') ? list.find((p) => p.key === rest.slice(2)) : null;
   if (product) {
     // a name and a number are offered once the importer has switched them on (Merch → Setări); before

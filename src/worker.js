@@ -9,6 +9,7 @@ import { shop } from './merch/shop.js';
 import { carryDue } from './merch/carry.js';
 import { readCatalog } from './merch/catalog.js';
 import { looksTick } from './merch/looks.js';
+import { renewRate, warmFacts } from './merch/sold.js';
 import { stockAll } from './merch/stock.js';
 import { kept } from './merch/store.js';
 import { langOfPath } from './merch/words.js';
@@ -64,9 +65,12 @@ export default {
   async scheduled(controller, env, ctx) {
     if (!env.DB || !env.PRINTFUL_TOKEN) return;
     // every minute: the pictures of the products with the designs on them, a few at a time (src/merch/looks.js)
-    if (controller?.cron === '* * * * *') { ctx.waitUntil(prepare(env).then(() => looksTick(env)).catch((error) => console.log('the looks could not be made', String(error?.message || error)))); return; }
+    // ... and what the shop's cards say of each product, made ahead so that a visitor does not wait for it
+    if (controller?.cron === '* * * * *') { ctx.waitUntil(prepare(env).then(() => looksTick(env)).then(() => warmFacts(env)).catch((error) => console.log('the looks could not be made', String(error?.message || error)))); return; }
     ctx.waitUntil(stockAll(env).catch((error) => console.log('the stock could not be checked', String(error?.message || error)))
       .then(() => carryDue(env)).catch((error) => console.log('the cost of carrying could not be read', String(error?.message || error)))
+      // the euro rate the prices in lei are made at is renewed once a week
+      .then(() => renewRate(env)).catch((error) => console.log('the euro rate could not be renewed', String(error?.message || error)))
       // a reading of the partner's catalogue left unfinished (its page was closed) is carried on
       .then(async () => ((await kept(env, 'catalog', null))?.on ? readCatalog(env, 60000, 100) : null)).catch((error) => console.log('the catalogue could not be read on', String(error?.message || error))));
   },

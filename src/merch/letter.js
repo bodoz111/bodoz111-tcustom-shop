@@ -3,6 +3,7 @@
 // E-mail programs know little, so the dressed one is made of tables, with the styles written on each tag, the fonts a
 // reader's device already has, and pictures called by their full address (the logo is a picture, assets/img/mail-tcustom.png).
 import { esc } from '../admin/util.js';
+import { lookPictures, parseKey } from './sold.js';
 import { P } from './personal.js';
 import { MORE, SELLER, colourName, countryIn, langOf, price, sizeName } from './words.js';
 
@@ -192,5 +193,7 @@ ${title(t.where)}
 export async function picturesOf(env, lines, origin) {
   const rows = (await env.DB.prepare(`SELECT key, data FROM merch_products`).all()).results || [], by = {};
   for (const r of rows) { try { by[r.key] = JSON.parse(r.data).images || {}; } catch { /* a product that cannot be read has no picture */ } }
+  // (a product of the range made of looks has its pictures with its look: sold.js)
+  for (const l of lines) { const at = parseKey(l.key); if (at && !by[l.key]) by[l.key] = await lookPictures(env, at); }
   return lines.map((l) => { const im = by[l.key] || {}, src = (im[l.c] || im[''] || Object.values(im)[0] || [])[0]; return src ? new URL(src, origin).href : ''; });
 }

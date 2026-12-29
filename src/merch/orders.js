@@ -11,6 +11,7 @@ import { MORE, contactOf } from './words.js';
 import { printful } from './printful.js';
 import { fileAddress, isToken, typeOf } from './personal.js';
 import { addFiles, areaOf, darkOn, filesFor, fitted, itemByKey, optionsFor } from './range.js';
+import { lookFiles, parseKey } from './sold.js';
 import { catalogOne } from './store.js';
 import { noticeOf } from './stripe.js';
 
@@ -62,6 +63,14 @@ export function invoicePlace(b) {
 async function toPrintful(env, id, order, origin) {
   const items = [];
   for (const l of order.lines) {
+    // a product of the range made of looks (sold.js): its one design, placed in the print area of the variant ordered
+    const look = parseKey(l.key);
+    if (look) {
+      const files = await lookFiles(env, look, l.v, origin);
+      if (!files) return { error: `„${l.ro}” nu mai poate fi tipărit: îi lipsește zona de tipar sau designul.` };
+      items.push({ variant_id: l.v, quantity: l.q, name: clean(withAdds(l, 'ro'), 160), files });
+      continue;
+    }
     const entry = itemByKey(l.key), own = entry ? filesFor(entry, { c: l.c, s: l.s }, origin) : null, places = l.text ? [...l.text.at].map(typeOf) : [];
     // (a text on the chest takes the place of the product's own logo there)
     const files = own && places.includes('front') ? own.filter((f) => f.type !== 'front') : own;

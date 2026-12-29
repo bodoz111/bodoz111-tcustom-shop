@@ -7,8 +7,8 @@ export const LANGS = ['en', 'ro', ...Object.keys(MORE)];
 // an English word or phrase of the shop (a colour, the place of a logo, a measure) in a later language
 export const word = (english, lang) => MORE[lang]?.words[english] ?? english;
 const each = (of) => Object.fromEntries(Object.entries(MORE).map(([l, m]) => [l, of(m)]));
-export const SLUG = { ro: { tricouri: 'tricouri', hanorace: 'hanorace', copii: 'copii', sepci: 'sepci', genti: 'genti', accesorii: 'accesorii', ibsb: 'ibsb', case: 'case', transilvania: 'transilvania', muntenia: 'muntenia', dobrogea: 'dobrogea' },
-  en: { tricouri: 't-shirts', hanorace: 'hoodies', copii: 'kids', sepci: 'caps', genti: 'bags', accesorii: 'accessories', ibsb: 'ibsb', case: 'houses', transilvania: 'transilvania', muntenia: 'muntenia', dobrogea: 'dobrogea' }, ...each((m) => m.slug) };
+export const SLUG = { ro: { tricouri: 'tricouri', hanorace: 'hanorace', copii: 'copii', sepci: 'sepci', genti: 'genti', cani: 'cani', tech: 'telefon-si-birou', papetarie: 'papetarie', casa: 'casa', postere: 'postere', accesorii: 'accesorii', ibsb: 'ibsb', case: 'case', transilvania: 'transilvania', muntenia: 'muntenia', dobrogea: 'dobrogea' },
+  en: { tricouri: 't-shirts', hanorace: 'hoodies', copii: 'kids', sepci: 'caps', genti: 'bags', cani: 'mugs', tech: 'phone-and-desk', papetarie: 'stationery', casa: 'home-living', postere: 'posters', accesorii: 'accessories', ibsb: 'ibsb', case: 'houses', transilvania: 'transilvania', muntenia: 'muntenia', dobrogea: 'dobrogea' }, ...each((m) => m.slug) };
 // Romanian counts: "de" stands before the noun unless the number ends in 01 to 19 (5 produse, 20 de produse, 101 produse)
 const few = (n) => n === 0 || (n % 100 >= 1 && n % 100 <= 19);
 export const PATH = {
@@ -98,7 +98,7 @@ export const W = {
     madeEyebrow: 'Made in school', madeH: 'Designed by an IBSB student.', madeP: 'The idea, the designs and the shop all started with a student of the school. The school approved the proposal and approves each design in turn.', madeAlt: ['The Motto design', 'The Border Stamps design'],
     // for search engines: the end of a page's title, and what a department's page says of itself
     tail: 'Tcustom', seoDesc: (what) => `${what} from Tcustom: IBSB merch designed by a student of the school, made to order and delivered in Romania.`, seo: {}, from: 'from',
-    where: 'Where you are', colour: 'Colour', size: 'Size', order: 'Sort', orders: [['', 'Newest'], ['pret-mic', 'Price, low to high'], ['pret-mare', 'Price, high to low']], apply: 'Apply', count: (n) => (n === 1 ? '1 product' : `${n} products`),
+    where: 'Where you are', colour: 'Colour', size: 'Size', order: 'Sort', orders: [['', 'Recommended'], ['pret-mic', 'Price, low to high'], ['pret-mare', 'Price, high to low']], apply: 'Apply', allDesigns: 'All designs', prev: 'Previous', next: 'Next', pageOf: (a, b) => `Page ${a} of ${b}`, pagesNav: 'Pages', count: (n) => (n === 1 ? '1 product' : `${n} products`),
     none: 'No product matches what you chose.', noneAll: 'Clear the filters', found: (q) => `Results for “${q}”`, soon: 'The products arrive soon.',
     embroidered: 'Embroidered', logoPick: 'Design', trustH: 'How buying from the shop works',
     trust: [['Delivery in Romania', 'By courier. You get the tracking number by e-mail.'], ['Made to order', 'Each product is made for you, in 2–5 working days.'], ['14-day withdrawal', 'An online form, no reasons needed. Pieces with a name on them are the exception.'], ['Card payment', 'On Stripe’s secure page. The invoice comes by e-mail.']],
@@ -124,7 +124,7 @@ export const W = {
     giveEyebrow: '10% pentru o cauză', giveH: 'Fiecare produs dă ceva înapoi.', giveP: '10% din prețul fiecărui produs merge la școală sau la o cauză pe care o alegi în coș. Lista cauzelor e stabilită de școală.', giveSee: 'Vezi cât s-a strâns până acum', giveTotal: (sum) => `Strâns în total: ${sum}`, gives: (sum) => `<strong>${sum}</strong> din acest produs merg la școală sau la cauza pe care o alegi în coș.`,
     madeEyebrow: 'Făcut în școală', madeH: 'Desenat de un elev IBSB.', madeP: 'Ideea, designurile și magazinul au pornit de la un elev al școlii. Școala a aprobat propunerea și aprobă fiecare design în parte.', madeAlt: ['Designul Motto', 'Designul Border Stamps'],
     tail: 'Tcustom', seoDesc: (what) => `${what} de la Tcustom: merch IBSB desenat de un elev al școlii, făcut la comandă și livrat în România.`, seo: {}, from: 'de la',
-    where: 'Unde te afli', colour: 'Culoare', size: 'Mărime', order: 'Sortare', orders: [['', 'Cele mai noi'], ['pret-mic', 'Preț, de la mic la mare'], ['pret-mare', 'Preț, de la mare la mic']], apply: 'Aplică', count: (n) => (n === 1 ? '1 produs' : `${n} ${few(n) ? '' : 'de '}produse`),
+    where: 'Unde te afli', colour: 'Culoare', size: 'Mărime', order: 'Sortare', orders: [['', 'Recomandate'], ['pret-mic', 'Preț, de la mic la mare'], ['pret-mare', 'Preț, de la mare la mic']], apply: 'Aplică', allDesigns: 'Toate designurile', prev: 'Înapoi', next: 'Înainte', pageOf: (a, b) => `Pagina ${a} din ${b}`, pagesNav: 'Pagini', count: (n) => (n === 1 ? '1 produs' : `${n} ${few(n) ? '' : 'de '}produse`),
     none: 'Niciun produs nu se potrivește cu ce ai ales.', noneAll: 'Șterge filtrele', found: (q) => `Rezultate pentru „${q}”`, soon: 'Produsele ajung în curând.',
     embroidered: 'Brodat', logoPick: 'Design', trustH: 'Cum cumperi din magazin',
     trust: [['Livrare în România', 'Cu curierul. Primești numărul de urmărire pe e-mail.'], ['Făcut la comandă', 'Fiecare produs e făcut pentru tine, în 2–5 zile lucrătoare.'], ['Retragere în 14 zile', 'Formular online, fără să spui motivul. Piesele cu nume sunt excepția.'], ['Plată cu cardul', 'Pe pagina securizată Stripe. Factura vine pe e-mail.']],

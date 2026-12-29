@@ -92,8 +92,14 @@ oricare dintre cele 19 designuri pe el. Produsele brodate și cele croite din ma
   două. Pozele sunt machetele partenerului pentru exact acel tipar. Partenerul face puține pe minut, așa că se fac în
   fundal, de către sarcina de la fiecare minut (`wrangler.jsonc`, `triggers`), pornită și oprită din Magazin → Poze.
 
+- `sold.js`: ce vede cumpărătorul. Fiecare look gata e un produs (cheia lui: `<produsul partenerului>-<design>`, de
+  pildă `71-varsity`). Nimic nu se ține de două ori: produsul se alcătuiește când e cerut, din look (design, culori,
+  poze), din raion și din produsul partenerului așa cum a fost citit ultima oară (variante, prețuri, ghid de mărimi).
+  Listele cer bazei de date doar pagina lor (24 de produse) și poartă produse ușoare; produsul întreg se face pentru
+  pagina lui, pentru coș și pentru comandă (fișierul de tipar al variantei comandate: `lookFiles`).
+
 Intrările vechi din `range.js` (33 de produse alese de mână) nu mai sunt gama; modulele care le folosesc (`make.js`,
-paginile din `shop.js`) trec pe modelul de mai sus.
+fluxul vechi din `shop.js` pentru nume și adaosuri) rămân doar pentru produsele făcute din ele, care nu mai există.
 
 ## Ce urmează
 

@@ -3,8 +3,9 @@
 // "base"). Until a base's print data is read from the partner and its print files are drawn to those measures, its
 // entry has no "art": the admin reads it, Magazin → Tipar shows where and how large it prints, and nothing of it is
 // made or sold. The bases were first chosen from those printed in the partner's European houses.
-export const SECTIONS = [['tricouri', 'Tricouri', 'T-shirts'], ['hanorace', 'Hanorace și bluze', 'Hoodies and sweatshirts'], ['copii', 'Copii', 'Kids'], ['sepci', 'Șepci și căciuli', 'Caps and beanies'],
-  ['genti', 'Genți și rucsacuri', 'Bags and backpacks'], ['accesorii', 'Accesorii', 'Accessories']];
+export const SECTIONS = [['tricouri', 'Tricouri și topuri', 'T-shirts and tops'], ['hanorace', 'Hanorace și bluze', 'Hoodies and sweatshirts'], ['copii', 'Copii și bebeluși', 'Kids and babies'],
+  ['sepci', 'Șepci și pălării', 'Caps and hats'], ['genti', 'Genți', 'Bags'], ['cani', 'Căni și sticle', 'Mugs and bottles'], ['tech', 'Telefon și birou', 'Phone and desk'],
+  ['papetarie', 'Papetărie și stickere', 'Stationery and stickers'], ['casa', 'Pentru casă', 'Home and living'], ['postere', 'Postere și tablouri', 'Posters and wall art'], ['accesorii', 'Accesorii', 'Accessories']];
 
 // The designs: [key, collection (words.js), name]. Seven for the school and four for each house, as the owner chose
 // them on 23 December 2026. A design's name is its own, the same in both languages.

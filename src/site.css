@@ -205,6 +205,10 @@ input[type=checkbox], input[type=radio] { flex: none; width: 20px; height: 20px;
 .filters select { min-height: 44px; font: 500 15px/1.2 var(--sans); letter-spacing: 0; text-transform: none; }
 .filters .n { margin-left: auto; font-size: 15px; color: var(--slate); }
 .filters.js .btn { display: none; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 36px; font-size: 15px; color: var(--slate); }
+.chips.designs .chip { min-height: 44px; }
+.opt .by { margin: 12px 0 6px; }
+.opt .by:first-of-type { margin-top: 0; }
 
 /* ---- a product's page ---- */
 .pp { display: grid; grid-template-columns: 1.1fr .9fr; gap: 64px; align-items: start; }
