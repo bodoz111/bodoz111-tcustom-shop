@@ -67,11 +67,23 @@ Secrete (numai în Cloudflare → proiect → Settings → Variables and Secrets
 - `src/admin/`: adminul. Intrare cu link pe e-mail sau cu utilizator și parolă (parola nu pleacă din browser: pleacă o
   cheie făcută din ea).
 - `src/merch/`: magazinul. `range.js` (gama și regula de preț: prețul partenerului × 2, plus TVA 21%), `shop.js`
-  (paginile), `cart.js` (coșul: prețurile vin mereu din baza de date), `stripe.js` și `orders.js` (plata, comanda către
-  partener, factura, e-mailul), `notice.js` (stoc și expediere), `withdraw.js` (formularul de retragere), `personal.js`
-  (numele pe produs), `words.js` (textele, în engleză și română).
-- `build.mjs`: cadrul paginilor (`dist/shell/<limbă>.txt`, completat de Worker) și fișierele statice.
-- `src/site.css`: toate stilurile site-ului, în direcția de design „Campus” din brandbook. `src/brand.js`: logoul.
+  (cine primește fiecare adresă și cadrul în care stă pagina), `cart.js` (coșul: prețurile vin mereu din baza de date),
+  `stripe.js` și `orders.js` (plata, comanda către partener, factura, e-mailul), `notice.js` (stoc și expediere),
+  `withdraw.js` (formularul de retragere), `personal.js` (numele pe produs), `words.js` (textele, în engleză și română).
+- **Paginile magazinului**: `parts.js` (ce au în comun: cartonașul de produs, eticheta designului, miniatura
+  designului, drumul paginii), `page-home.js` (prima pagină), `page-list.js` (listele cu filtrele lor și adresa
+  „curată” a fiecărei liste), `page-product.js` și `product-words.js` (pagina de produs și textele ei).
+- `build.mjs`: cadrul paginilor (`dist/shell/<limbă>.txt`, completat de Worker): bara cu logo, colecții, căutare și
+  coș, rândul de categorii, meniul de pe telefon, subsolul; și fișierele statice.
+- `src/css/*.css`: stilurile, pe bucăți unite de `build.mjs` în ordinea numelor (`00-base` culori, litere, butoane;
+  `10-frame` cadrul; `20-shop` ce au paginile în comun; apoi câte un fișier pe fel de pagină). Fundal alb, ca pozele
+  partenerului să stea în pagină; bleumarin, auriu și culorile caselor; o singură familie de litere, Archivo, îngustă
+  și groasă la titluri, ca pe designuri. `src/brand.js`: logoul.
+- `src/site.js` (meniul de pe telefon, căutarea, filtrele listelor, punctele de culoare de pe cartonașe) și
+  `src/shop.js` (coșul și pagina de produs) sunt scripturile din browser. Fără ele paginile merg: filtrele sunt un
+  formular obișnuit, iar magazinul răspunde cu adresa curată a listei.
+- `assets/img/d-<design>.webp` (și `-s`, mică) sunt miniaturile designurilor, făcute din fișierele de tipar;
+  `c-<colecție>.webp` sunt stemele mici de lângă nume.
 
 ## Gama
 
@@ -95,13 +107,16 @@ oricare dintre cele 19 designuri pe el. Produsele brodate și cele croite din ma
 - `sold.js`: ce vede cumpărătorul. Fiecare look gata e un produs (cheia lui: `<produsul partenerului>-<design>`, de
   pildă `71-varsity`). Nimic nu se ține de două ori: produsul se alcătuiește când e cerut, din look (design, culori,
   poze), din raion și din produsul partenerului așa cum a fost citit ultima oară (variante, prețuri, ghid de mărimi).
-  Listele cer bazei de date doar pagina lor (24 de produse) și poartă produse ușoare; produsul întreg se face pentru
-  pagina lui, pentru coș și pentru comandă (fișierul de tipar al variantei comandate: `lookFiles`).
+  Listele pornesc de la un index cu tot ce e de vânzare, câteva cuvinte de produs, citit cel mult o dată pe minut
+  (`soldIndex`): din el se iau pagina cerută (24 de produse ușoare) și numerele din dreptul fiecărui filtru (raion,
+  colecție, design, culoare, mărime), fiecare numărat cu celelalte filtre păstrate. Produsul întreg se face pentru
+  pagina lui, pentru coș și pentru comandă (fișierul de tipar al variantei comandate: `lookFiles`). Mărimile se
+  așază în ordinea în care le citește omul (`bySize`): partenerul le dă în ordine alfabetică.
 
 Intrările vechi din `range.js` (33 de produse alese de mână) nu mai sunt gama; modulele care le folosesc (`make.js`,
 fluxul vechi din `shop.js` pentru nume și adaosuri) rămân doar pentru produsele făcute din ele, care nu mai există.
 
 ## Ce urmează
 
-Paginile magazinului pe modelul nou (liste cu filtre, pagina de produs cu alegerea designului pe fiecare loc, coșul
-și comanda către partener), paginile legale, cauzele și raportul lor, comanda de probă cap-coadă.
+Tipăriturile adăugate de cumpărător pe pagina de produs (spate, mâneci, nume), numele produselor în română, paginile
+legale, cauzele și raportul lor, comanda de probă cap-coadă.
